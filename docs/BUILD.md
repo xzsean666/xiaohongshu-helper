@@ -13,7 +13,8 @@ Required:
 - Node.js LTS
 - pnpm
 - Chrome installed locally when using the default `XHS_BROWSER_CHANNEL=chrome`
-- Chrome or Chromium-compatible browser profile prepared by the user
+- Chrome installed locally, or Playwright bundled Chromium
+- an isolated automation browser profile directory
 
 The project must use pnpm only. Do not use npm or yarn for install, run, or
 workspace commands.
@@ -54,19 +55,19 @@ XHS_BROWSER_CHANNEL=bundled
 Minimum environment:
 
 ```text
-XHS_USER_DATA_DIR=/home/sean/.config/google-chrome
-XHS_PROFILE_NAME="Profile 7"
-XHS_BROWSER_MODE=connect
-XHS_CDP_URL=http://127.0.0.1:9222
-XHS_HEADLESS=false
+XHS_USER_DATA_DIR=/home/sean/.cache/xiaohongshu-helper/chrome-user-data
+XHS_PROFILE_NAME=isolated-automation
+XHS_BROWSER_MODE=launch
+XHS_CDP_URL=
+XHS_HEADLESS=true
 XHS_BROWSER_CHANNEL=chrome
 XHS_EXECUTABLE_PATH=/opt/google/chrome/google-chrome
-XHS_PROFILE_DIRECTORY="Profile 7"
+XHS_PROFILE_DIRECTORY=Default
 XHS_START_URL=https://www.xiaohongshu.com/
 XHS_LOG_LEVEL=info
-XHS_KEEP_BROWSER_ALIVE=true
-XHS_BROWSER_FLAGS='[]'
-XHS_IGNORE_DEFAULT_ARGS='["--password-store=basic","--use-mock-keychain","--disable-sync"]'
+XHS_KEEP_BROWSER_ALIVE=false
+XHS_BROWSER_FLAGS='["--no-first-run","--no-default-browser-check"]'
+XHS_IGNORE_DEFAULT_ARGS='[]'
 ```
 
 Defaults:
@@ -89,6 +90,9 @@ Notes:
 
 - `XHS_USER_DATA_DIR` must point to a user data directory that is not in active
   use by another Chrome or Playwright process.
+- The recommended default is an isolated automation directory under
+  `/home/sean/.cache/xiaohongshu-helper/` so the framework does not lock or
+  mutate the user's daily Chrome profile.
 - Use `XHS_BROWSER_MODE=connect` to attach to an already-open Chrome instance
   over CDP. This avoids launching a second Chrome with the same user data
   directory.
@@ -146,21 +150,24 @@ set +a
 pnpm run dev
 ```
 
-Example using inline environment variables:
+Example using inline environment variables with the isolated automation
+profile:
 
 ```text
-XHS_USER_DATA_DIR=/home/sean/.config/google-chrome \
-XHS_PROFILE_NAME="Profile 7" \
-XHS_BROWSER_MODE=connect \
-XHS_CDP_URL=http://127.0.0.1:9222 \
+XHS_USER_DATA_DIR=/home/sean/.cache/xiaohongshu-helper/chrome-user-data \
+XHS_PROFILE_NAME=isolated-automation \
+XHS_BROWSER_MODE=launch \
+XHS_HEADLESS=true \
 XHS_EXECUTABLE_PATH=/opt/google/chrome/google-chrome \
-XHS_PROFILE_DIRECTORY="Profile 7" \
+XHS_PROFILE_DIRECTORY=Default \
 XHS_START_URL=https://www.xiaohongshu.com/ \
 XHS_KEEP_BROWSER_ALIVE=false \
+XHS_BROWSER_FLAGS='["--no-first-run","--no-default-browser-check"]' \
+XHS_IGNORE_DEFAULT_ARGS='[]' \
 pnpm run dev
 ```
 
-Start Chrome for `connect` mode:
+Advanced example using the user's original `Profile 7` through `connect` mode:
 
 ```text
 /opt/google/chrome/google-chrome \
@@ -185,6 +192,8 @@ The framework does not log in to Xiaohongshu accounts.
 
 User responsibilities:
 
+- log in to Xiaohongshu inside the isolated automation profile if the run needs
+  authenticated user information
 - start Chrome with the intended profile and remote debugging port when using
   `connect` mode
 - open a dedicated Xiaohongshu tab in the intended profile before running the

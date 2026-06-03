@@ -15,6 +15,8 @@ Completed:
 - Step 3 handoff documentation
 - Step 4 MVP implementation
 - Phase 2 start page navigation extension
+- isolated headless Chrome launch validation without touching the daily Chrome
+  profile
 
 Not implemented by design:
 
@@ -26,15 +28,30 @@ Not implemented by design:
 - UI
 - plugin system
 
+Latest local validation:
+
+- command mode: `launch`
+- headless: `true`
+- user data directory:
+  `/home/sean/.cache/xiaohongshu-helper/chrome-user-data`
+- start URL reached: `https://www.xiaohongshu.com/explore`
+- page title reached: `小红书 - 你的生活兴趣社区`
+- current user lookup: not found, because the isolated automation profile is
+  not logged in
+
 ## Architecture Summary
 
 The system is a Node.js and Playwright browser automation framework for
 Xiaohongshu data collection tasks. The current MVP loads a user-provided Chrome
 profile, creates a persistent browser context, verifies that the context is
 usable, opens the configured start URL, prints profile/navigation information,
-and optionally keeps the browser alive for manual inspection. When using
-`connect` mode with the user's daily Chrome profile, the framework must attach
-to an already-open Chrome instance and reuse an already-open Xiaohongshu tab.
+and optionally keeps the browser alive for manual inspection. The recommended
+local default is an isolated automation profile under
+`/home/sean/.cache/xiaohongshu-helper/chrome-user-data`, so the framework can
+launch Chrome without locking or mutating the user's daily Chrome profile. When
+using `connect` mode with the user's daily Chrome profile, the framework must
+attach to an already-open Chrome instance and reuse an already-open
+Xiaohongshu tab.
 
 Primary layers:
 
@@ -122,25 +139,23 @@ Git commits completed:
 - `feat: add next session handoff`
 - `feat: implement mvp profile verification runtime`
 - `feat: add start page navigation action`
+- `fix: avoid creating pages in connected chrome`
 
 ## Pending Tasks
 
-Immediate validation still requiring a real local profile:
+Immediate validation with the isolated automation profile:
 
-1. For `connect` mode, start Chrome manually with the intended profile and CDP
-   port, then use that Chrome normally.
-2. Open a dedicated Xiaohongshu tab in the intended profile before running the
-   framework.
-3. Log in manually if needed.
-4. Set `XHS_USER_DATA_DIR` to the profile user data directory parent.
-5. Set `XHS_PROFILE_NAME`.
-6. Optionally set `XHS_EXECUTABLE_PATH` and `XHS_PROFILE_DIRECTORY` when using
-   a real Chrome profile.
-7. Optionally set `XHS_START_URL`; it defaults to
+1. Use `XHS_USER_DATA_DIR=/home/sean/.cache/xiaohongshu-helper/chrome-user-data`.
+2. Use `XHS_BROWSER_MODE=launch`.
+3. Use `XHS_HEADLESS=true` for non-interactive validation, or `false` when the
+   user needs to log in manually to the isolated automation profile.
+4. Optionally set `XHS_START_URL`; it defaults to
    `https://www.xiaohongshu.com/`.
-8. Run `pnpm run dev`.
-9. Confirm structured logs show context creation, profile verification, start
+5. Run `pnpm run dev`.
+6. Confirm structured logs show context creation, profile verification, start
    page navigation, and current user lookup.
+7. If current user lookup is needed, log in to Xiaohongshu inside the isolated
+   automation profile first.
 
 Next feature phase candidates:
 
@@ -168,6 +183,8 @@ Chrome profile handling:
 
 - a Chrome user data directory cannot be reused by multiple active browser
   instances
+- default local runs should use the isolated automation profile at
+  `/home/sean/.cache/xiaohongshu-helper/chrome-user-data`
 - use `XHS_BROWSER_MODE=connect` with a Chrome instance started on
   `http://127.0.0.1:9222` to reuse the original `Profile 7` session without
   launching a second Chrome
@@ -192,6 +209,7 @@ Implementation choices made:
 
 - TypeScript is used for explicit contracts
 - default browser channel is `chrome`
+- `.env.example` uses isolated `launch` mode with `headless=true`
 - `XHS_BROWSER_MODE=launch` starts Chrome and needs exclusive profile access
 - `XHS_BROWSER_MODE=connect` attaches to an already-open Chrome over CDP
 - `XHS_CDP_URL` defaults operationally to `http://127.0.0.1:9222` in connect
