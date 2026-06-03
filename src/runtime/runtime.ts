@@ -13,6 +13,7 @@ import { openStartPageAction } from "../actions/open-start-page-action.js";
 import { printCurrentUserAction } from "../actions/print-current-user-action.js";
 import { verifyProfileAction } from "../actions/verify-profile-action.js";
 import { createLogger, serializeError } from "../monitoring/logger.js";
+import type { BrowserRuntimeConfig, RuntimeConfig } from "../types/runtime.js";
 import type { RuntimeExecutionResult } from "../types/runtime-result.js";
 
 export async function runMvpRuntime(
@@ -22,14 +23,11 @@ export async function runMvpRuntime(
   const logger = createLogger(runtimeConfig.logging);
   let browserSession: BrowserSession | undefined;
   let pageSession: PageSession | undefined;
-  let browserSessionClosed = false;
 
-  const closeBrowserSessionOnce = async (reason: string): Promise<void> => {
-    if (browserSession === undefined || browserSessionClosed) {
+  const closeActiveBrowserSession = async (reason: string): Promise<void> => {
+    if (browserSession === undefined) {
       return;
     }
-
-    browserSessionClosed = true;
 
     logger.info(
       {
@@ -45,6 +43,9 @@ export async function runMvpRuntime(
     }
 
     await closeBrowserSession(browserSession, logger);
+
+    pageSession = undefined;
+    browserSession = undefined;
 
     logger.info(
       {
@@ -67,43 +68,52 @@ export async function runMvpRuntime(
         browserChannel: runtimeConfig.browser.channel,
         executablePath: runtimeConfig.browser.executablePath,
         profileDirectory: runtimeConfig.browser.profileDirectory,
+        locale: runtimeConfig.browser.locale,
+        timezoneId: runtimeConfig.browser.timezoneId,
+        viewport: runtimeConfig.browser.viewport,
+        deviceScaleFactor: runtimeConfig.browser.deviceScaleFactor,
         connectionMode: runtimeConfig.browser.connectionMode,
         cdpUrl: runtimeConfig.browser.cdpUrl,
         startUrl: runtimeConfig.navigation.startUrl,
-        keepBrowserAlive: runtimeConfig.runtime.keepBrowserAlive
+        keepBrowserAlive: runtimeConfig.runtime.keepBrowserAlive,
+        interactiveLoginOnMissingUser:
+          runtimeConfig.runtime.interactiveLoginOnMissingUser
       },
       "Runtime configuration loaded."
     );
 
-    browserSession = await createBrowserSession(
-      runtimeConfig.profile,
+    let runtimeResult = await runRuntimePass(
+      runtimeConfig,
       runtimeConfig.browser,
-      logger
-    );
-
-    pageSession = await createPageSession(
-      browserSession.browserContext,
       logger,
-      {
-        allowNewPage: runtimeConfig.browser.connectionMode !== "connect",
-        preferNewPage: false,
-        requiredExistingPageHostSuffix:
-          runtimeConfig.browser.connectionMode === "connect"
-            ? "xiaohongshu.com"
-            : undefined
+      (activeBrowserSession, activePageSession) => {
+        browserSession = activeBrowserSession;
+        pageSession = activePageSession;
       }
     );
-    const verificationResult = await verifyProfileAction(
-      pageSession,
-      runtimeConfig.profile,
-      logger
-    );
-    const startPageNavigationResult = await openStartPageAction(
-      pageSession,
-      runtimeConfig.navigation,
-      logger
-    );
-    const currentUserResult = await printCurrentUserAction(pageSession, logger);
+
+    if (shouldOpenInteractiveLoginWindow(runtimeConfig, runtimeResult)) {
+      await closeActiveBrowserSession("interactive_login_required");
+      await runInteractiveLoginPass(
+        runtimeConfig,
+        logger,
+        (activeBrowserSession, activePageSession) => {
+          browserSession = activeBrowserSession;
+          pageSession = activePageSession;
+        }
+      );
+      await closeActiveBrowserSession("interactive_login_completed");
+
+      runtimeResult = await runRuntimePass(
+        runtimeConfig,
+        runtimeConfig.browser,
+        logger,
+        (activeBrowserSession, activePageSession) => {
+          browserSession = activeBrowserSession;
+          pageSession = activePageSession;
+        }
+      );
+    }
 
     if (runtimeConfig.runtime.keepBrowserAlive) {
       logger.info(
@@ -117,11 +127,7 @@ export async function runMvpRuntime(
       await waitForKeepAliveRelease(logger);
     }
 
-    return {
-      profileVerification: verificationResult,
-      startPageNavigation: startPageNavigationResult,
-      currentUser: currentUserResult
-    };
+    return runtimeResult;
   } catch (error) {
     logger.error(
       {
@@ -134,8 +140,115 @@ export async function runMvpRuntime(
 
     throw error;
   } finally {
-    await closeBrowserSessionOnce("runtime_finished");
+    await closeActiveBrowserSession("runtime_finished");
   }
+}
+
+type ActiveSessionSetter = (
+  browserSession: BrowserSession,
+  pageSession: PageSession
+) => void;
+
+async function runRuntimePass(
+  runtimeConfig: RuntimeConfig,
+  browserConfig: BrowserRuntimeConfig,
+  logger: ReturnType<typeof createLogger>,
+  setActiveSession: ActiveSessionSetter
+): Promise<RuntimeExecutionResult> {
+  const activeBrowserSession = await createBrowserSession(
+    runtimeConfig.profile,
+    browserConfig,
+    logger
+  );
+
+  const activePageSession = await createPageSession(
+    activeBrowserSession.browserContext,
+    logger,
+    {
+      allowNewPage: browserConfig.connectionMode !== "connect",
+      preferNewPage: false,
+      requiredExistingPageHostSuffix:
+        browserConfig.connectionMode === "connect" ? "xiaohongshu.com" : undefined
+    }
+  );
+
+  setActiveSession(activeBrowserSession, activePageSession);
+
+  const profileVerification = await verifyProfileAction(
+    activePageSession,
+    runtimeConfig.profile,
+    logger
+  );
+  const startPageNavigation = await openStartPageAction(
+    activePageSession,
+    runtimeConfig.navigation,
+    logger
+  );
+  const currentUser = await printCurrentUserAction(activePageSession, logger);
+
+  return {
+    profileVerification,
+    startPageNavigation,
+    currentUser
+  };
+}
+
+async function runInteractiveLoginPass(
+  runtimeConfig: RuntimeConfig,
+  logger: ReturnType<typeof createLogger>,
+  setActiveSession: ActiveSessionSetter
+): Promise<void> {
+  const headedBrowserConfig: BrowserRuntimeConfig = {
+    ...runtimeConfig.browser,
+    headless: false
+  };
+
+  const activeBrowserSession = await createBrowserSession(
+    runtimeConfig.profile,
+    headedBrowserConfig,
+    logger
+  );
+
+  const activePageSession = await createPageSession(
+    activeBrowserSession.browserContext,
+    logger,
+    {
+      allowNewPage: true,
+      preferNewPage: false,
+      requiredExistingPageHostSuffix: undefined
+    }
+  );
+
+  setActiveSession(activeBrowserSession, activePageSession);
+
+  await verifyProfileAction(activePageSession, runtimeConfig.profile, logger);
+  await openStartPageAction(activePageSession, runtimeConfig.navigation, logger);
+
+  logger.info(
+    {
+      module: "runtime",
+      stage: "interactive_login_started"
+    },
+    "Interactive login window is open. Log in, then press Enter or close the browser window."
+  );
+
+  await waitForInteractiveLoginRelease(
+    activeBrowserSession,
+    activePageSession,
+    logger
+  );
+}
+
+function shouldOpenInteractiveLoginWindow(
+  runtimeConfig: RuntimeConfig,
+  runtimeResult: RuntimeExecutionResult
+): boolean {
+  return (
+    runtimeConfig.runtime.interactiveLoginOnMissingUser &&
+    runtimeConfig.browser.connectionMode === "launch" &&
+    runtimeConfig.browser.headless &&
+    !runtimeResult.currentUser.found
+  );
 }
 
 function waitForKeepAliveRelease(
@@ -184,6 +297,74 @@ function waitForKeepAliveRelease(
 
     process.once("SIGINT", handleShutdownSignal);
     process.once("SIGTERM", handleShutdownSignal);
+
+    if (process.stdin.isTTY) {
+      process.stdin.resume();
+      process.stdin.once("data", handleStdinData);
+    }
+  });
+}
+
+function waitForInteractiveLoginRelease(
+  browserSession: BrowserSession,
+  pageSession: PageSession,
+  logger: ReturnType<typeof createLogger>
+): Promise<void> {
+  return new Promise((resolve) => {
+    let releaseReceived = false;
+
+    const finishInteractiveLogin = (
+      source: "stdin" | "signal" | "page_close" | "context_close",
+      signal?: NodeJS.Signals
+    ): void => {
+      if (releaseReceived) {
+        return;
+      }
+
+      releaseReceived = true;
+      process.off("SIGINT", handleShutdownSignal);
+      process.off("SIGTERM", handleShutdownSignal);
+      pageSession.page.off("close", handlePageClose);
+      browserSession.browserContext.off("close", handleContextClose);
+
+      if (process.stdin.isTTY) {
+        process.stdin.off("data", handleStdinData);
+        process.stdin.pause();
+      }
+
+      logger.info(
+        {
+          module: "runtime",
+          stage: "interactive_login_release_received",
+          source,
+          signal
+        },
+        "Interactive login release received."
+      );
+
+      resolve();
+    };
+
+    const handleShutdownSignal = (signal: NodeJS.Signals): void => {
+      finishInteractiveLogin("signal", signal);
+    };
+
+    const handleStdinData = (): void => {
+      finishInteractiveLogin("stdin");
+    };
+
+    const handlePageClose = (): void => {
+      finishInteractiveLogin("page_close");
+    };
+
+    const handleContextClose = (): void => {
+      finishInteractiveLogin("context_close");
+    };
+
+    process.once("SIGINT", handleShutdownSignal);
+    process.once("SIGTERM", handleShutdownSignal);
+    pageSession.page.once("close", handlePageClose);
+    browserSession.browserContext.once("close", handleContextClose);
 
     if (process.stdin.isTTY) {
       process.stdin.resume();

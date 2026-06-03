@@ -63,9 +63,15 @@ XHS_HEADLESS=true
 XHS_BROWSER_CHANNEL=chrome
 XHS_EXECUTABLE_PATH=/opt/google/chrome/google-chrome
 XHS_PROFILE_DIRECTORY=Default
+XHS_LOCALE=zh-CN
+XHS_TIMEZONE_ID=Asia/Shanghai
+XHS_VIEWPORT_WIDTH=1366
+XHS_VIEWPORT_HEIGHT=768
+XHS_DEVICE_SCALE_FACTOR=1
 XHS_START_URL=https://www.xiaohongshu.com/
 XHS_LOG_LEVEL=info
 XHS_KEEP_BROWSER_ALIVE=false
+XHS_INTERACTIVE_LOGIN_ON_MISSING_USER=true
 XHS_BROWSER_FLAGS='["--no-first-run","--no-default-browser-check"]'
 XHS_IGNORE_DEFAULT_ARGS='[]'
 ```
@@ -80,11 +86,17 @@ Defaults:
 | `XHS_BROWSER_CHANNEL` | `chrome` |
 | `XHS_EXECUTABLE_PATH` | unset |
 | `XHS_PROFILE_DIRECTORY` | unset |
+| `XHS_LOCALE` | `zh-CN` |
+| `XHS_TIMEZONE_ID` | `Asia/Shanghai` |
+| `XHS_VIEWPORT_WIDTH` | `1366` |
+| `XHS_VIEWPORT_HEIGHT` | `768` |
+| `XHS_DEVICE_SCALE_FACTOR` | `1` |
 | `XHS_START_URL` | `https://www.xiaohongshu.com/` |
 | `XHS_BROWSER_FLAGS` | empty list |
 | `XHS_IGNORE_DEFAULT_ARGS` | empty list |
 | `XHS_LOG_LEVEL` | `info` |
 | `XHS_KEEP_BROWSER_ALIVE` | `false` |
+| `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER` | `false` |
 
 Notes:
 
@@ -110,6 +122,13 @@ Notes:
   `chrome://version`.
 - `XHS_PROFILE_DIRECTORY` is converted into a `--profile-directory=...` launch
   argument by the browser module.
+- `XHS_LOCALE`, `XHS_TIMEZONE_ID`, `XHS_VIEWPORT_WIDTH`,
+  `XHS_VIEWPORT_HEIGHT`, and `XHS_DEVICE_SCALE_FACTOR` define a consistent
+  desktop browser environment for both headed login and headless runs.
+- `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER=true` only works in
+  `XHS_BROWSER_MODE=launch`. When a headless run cannot find the current user,
+  the framework closes headless Chrome, opens a visible login window, waits for
+  Enter or browser close, then restarts headless with the same isolated profile.
 - `XHS_IGNORE_DEFAULT_ARGS` removes selected Playwright default launch
   arguments. For a real Chrome profile, removing `--password-store=basic`,
   `--use-mock-keychain`, and `--disable-sync` is closer to normal Chrome
@@ -160,8 +179,14 @@ XHS_BROWSER_MODE=launch \
 XHS_HEADLESS=true \
 XHS_EXECUTABLE_PATH=/opt/google/chrome/google-chrome \
 XHS_PROFILE_DIRECTORY=Default \
+XHS_LOCALE=zh-CN \
+XHS_TIMEZONE_ID=Asia/Shanghai \
+XHS_VIEWPORT_WIDTH=1366 \
+XHS_VIEWPORT_HEIGHT=768 \
+XHS_DEVICE_SCALE_FACTOR=1 \
 XHS_START_URL=https://www.xiaohongshu.com/ \
 XHS_KEEP_BROWSER_ALIVE=false \
+XHS_INTERACTIVE_LOGIN_ON_MISSING_USER=true \
 XHS_BROWSER_FLAGS='["--no-first-run","--no-default-browser-check"]' \
 XHS_IGNORE_DEFAULT_ARGS='[]' \
 pnpm run dev
@@ -194,6 +219,8 @@ User responsibilities:
 
 - log in to Xiaohongshu inside the isolated automation profile if the run needs
   authenticated user information
+- when the interactive login window opens, finish login and then press Enter in
+  the terminal or close the browser window
 - start Chrome with the intended profile and remote debugging port when using
   `connect` mode
 - open a dedicated Xiaohongshu tab in the intended profile before running the

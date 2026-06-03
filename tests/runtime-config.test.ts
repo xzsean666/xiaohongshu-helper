@@ -21,12 +21,18 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
       XHS_BROWSER_CHANNEL: "bundled",
       XHS_EXECUTABLE_PATH: process.execPath,
       XHS_PROFILE_DIRECTORY: "Profile 7",
+      XHS_LOCALE: "zh-CN",
+      XHS_TIMEZONE_ID: "Asia/Shanghai",
+      XHS_VIEWPORT_WIDTH: "1440",
+      XHS_VIEWPORT_HEIGHT: "900",
+      XHS_DEVICE_SCALE_FACTOR: "1.25",
       XHS_BROWSER_FLAGS: "[\"--disable-blink-features=AutomationControlled\"]",
       XHS_IGNORE_DEFAULT_ARGS:
         "[\"--password-store=basic\",\"--use-mock-keychain\"]",
       XHS_START_URL: "https://www.xiaohongshu.com/explore",
       XHS_LOG_LEVEL: "debug",
-      XHS_KEEP_BROWSER_ALIVE: "yes"
+      XHS_KEEP_BROWSER_ALIVE: "yes",
+      XHS_INTERACTIVE_LOGIN_ON_MISSING_USER: "true"
     });
 
     assert.equal(runtimeConfig.profile.userDataDir, userDataDir);
@@ -37,6 +43,13 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
     assert.equal(runtimeConfig.browser.channel, "bundled");
     assert.equal(runtimeConfig.browser.executablePath, process.execPath);
     assert.equal(runtimeConfig.browser.profileDirectory, "Profile 7");
+    assert.equal(runtimeConfig.browser.locale, "zh-CN");
+    assert.equal(runtimeConfig.browser.timezoneId, "Asia/Shanghai");
+    assert.deepEqual(runtimeConfig.browser.viewport, {
+      width: 1440,
+      height: 900
+    });
+    assert.equal(runtimeConfig.browser.deviceScaleFactor, 1.25);
     assert.deepEqual(runtimeConfig.browser.flags, [
       "--disable-blink-features=AutomationControlled"
     ]);
@@ -50,6 +63,7 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
     );
     assert.equal(runtimeConfig.logging.level, "debug");
     assert.equal(runtimeConfig.runtime.keepBrowserAlive, true);
+    assert.equal(runtimeConfig.runtime.interactiveLoginOnMissingUser, true);
   } finally {
     rmSync(userDataDir, { recursive: true, force: true });
   }
@@ -70,6 +84,13 @@ test("loadRuntimeConfig applies safe defaults", () => {
     assert.equal(runtimeConfig.browser.channel, "chrome");
     assert.equal(runtimeConfig.browser.executablePath, undefined);
     assert.equal(runtimeConfig.browser.profileDirectory, undefined);
+    assert.equal(runtimeConfig.browser.locale, "zh-CN");
+    assert.equal(runtimeConfig.browser.timezoneId, "Asia/Shanghai");
+    assert.deepEqual(runtimeConfig.browser.viewport, {
+      width: 1366,
+      height: 768
+    });
+    assert.equal(runtimeConfig.browser.deviceScaleFactor, 1);
     assert.deepEqual(runtimeConfig.browser.flags, []);
     assert.deepEqual(runtimeConfig.browser.ignoredDefaultArgs, []);
     assert.equal(
@@ -78,6 +99,7 @@ test("loadRuntimeConfig applies safe defaults", () => {
     );
     assert.equal(runtimeConfig.logging.level, "info");
     assert.equal(runtimeConfig.runtime.keepBrowserAlive, false);
+    assert.equal(runtimeConfig.runtime.interactiveLoginOnMissingUser, false);
   } finally {
     rmSync(userDataDir, { recursive: true, force: true });
   }
@@ -166,6 +188,24 @@ test("loadRuntimeConfig rejects invalid CDP URLs", () => {
           XHS_USER_DATA_DIR: userDataDir,
           XHS_PROFILE_NAME: "automation-profile",
           XHS_CDP_URL: "not-a-url"
+        }),
+      ConfigurationError
+    );
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test("loadRuntimeConfig rejects invalid viewport values", () => {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "xhs-profile-"));
+
+  try {
+    assert.throws(
+      () =>
+        loadRuntimeConfig({
+          XHS_USER_DATA_DIR: userDataDir,
+          XHS_PROFILE_NAME: "automation-profile",
+          XHS_VIEWPORT_WIDTH: "wide"
         }),
       ConfigurationError
     );

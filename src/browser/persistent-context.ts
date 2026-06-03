@@ -1,6 +1,7 @@
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import type { Logger } from "pino";
 import type { BrowserRuntimeConfig, ProfileConfig } from "../types/runtime.js";
+import { serializeError } from "../monitoring/logger.js";
 
 export interface BrowserSession {
   readonly browserContext: BrowserContext;
@@ -36,6 +37,10 @@ async function launchPersistentBrowserContext(
       browserChannel: browserConfig.channel,
       executablePath: browserConfig.executablePath,
       profileDirectory: browserConfig.profileDirectory,
+      locale: browserConfig.locale,
+      timezoneId: browserConfig.timezoneId,
+      viewport: browserConfig.viewport,
+      deviceScaleFactor: browserConfig.deviceScaleFactor,
       browserFlagCount: browserConfig.flags.length,
       ignoredDefaultArgCount: browserConfig.ignoredDefaultArgs.length
     },
@@ -52,6 +57,13 @@ async function launchPersistentBrowserContext(
     typeof chromium.launchPersistentContext
   >[1] = {
     headless: browserConfig.headless,
+    locale: browserConfig.locale,
+    timezoneId: browserConfig.timezoneId,
+    viewport: browserConfig.viewport,
+    screen: browserConfig.viewport,
+    deviceScaleFactor: browserConfig.deviceScaleFactor,
+    isMobile: false,
+    hasTouch: false,
     args: browserArgs
   };
 
@@ -161,7 +173,22 @@ export async function closeBrowserSession(
     "Closing persistent browser context."
   );
 
-  await browserSession.browserContext.close();
+  try {
+    await browserSession.browserContext.close();
+  } catch (error) {
+    if (!isAlreadyClosedError(error)) {
+      throw error;
+    }
+
+    logger.warn(
+      {
+        module: "browser",
+        stage: "context_already_closed",
+        error: serializeError(error)
+      },
+      "Persistent browser context was already closed."
+    );
+  }
 
   logger.info(
     {
@@ -169,5 +196,16 @@ export async function closeBrowserSession(
       stage: "context_close_completed"
     },
     "Persistent browser context closed."
+  );
+}
+
+function isAlreadyClosedError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  return (
+    error.message.includes("Target page, context or browser has been closed") ||
+    error.message.includes("Browser has been closed")
   );
 }

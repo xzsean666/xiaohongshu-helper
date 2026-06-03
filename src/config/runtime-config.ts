@@ -45,11 +45,17 @@ const runtimeEnvironmentSchema = z.object({
   XHS_BROWSER_CHANNEL: z.string().optional(),
   XHS_EXECUTABLE_PATH: z.string().optional(),
   XHS_PROFILE_DIRECTORY: z.string().optional(),
+  XHS_LOCALE: z.string().optional(),
+  XHS_TIMEZONE_ID: z.string().optional(),
+  XHS_VIEWPORT_WIDTH: z.string().optional(),
+  XHS_VIEWPORT_HEIGHT: z.string().optional(),
+  XHS_DEVICE_SCALE_FACTOR: z.string().optional(),
   XHS_BROWSER_FLAGS: z.string().optional(),
   XHS_IGNORE_DEFAULT_ARGS: z.string().optional(),
   XHS_START_URL: z.string().optional(),
   XHS_LOG_LEVEL: z.string().optional(),
-  XHS_KEEP_BROWSER_ALIVE: z.string().optional()
+  XHS_KEEP_BROWSER_ALIVE: z.string().optional(),
+  XHS_INTERACTIVE_LOGIN_ON_MISSING_USER: z.string().optional()
 });
 
 export class ConfigurationError extends Error {
@@ -104,6 +110,31 @@ export function loadRuntimeConfig(
       profileDirectory: parseOptionalNonEmptyString(
         parsedEnvironment.data.XHS_PROFILE_DIRECTORY
       ),
+      locale: parseOptionalString(
+        parsedEnvironment.data.XHS_LOCALE,
+        "zh-CN"
+      ),
+      timezoneId: parseOptionalString(
+        parsedEnvironment.data.XHS_TIMEZONE_ID,
+        "Asia/Shanghai"
+      ),
+      viewport: {
+        width: parsePositiveInteger(
+          parsedEnvironment.data.XHS_VIEWPORT_WIDTH,
+          1366,
+          "XHS_VIEWPORT_WIDTH"
+        ),
+        height: parsePositiveInteger(
+          parsedEnvironment.data.XHS_VIEWPORT_HEIGHT,
+          768,
+          "XHS_VIEWPORT_HEIGHT"
+        )
+      },
+      deviceScaleFactor: parsePositiveNumber(
+        parsedEnvironment.data.XHS_DEVICE_SCALE_FACTOR,
+        1,
+        "XHS_DEVICE_SCALE_FACTOR"
+      ),
       flags: parseBrowserFlags(parsedEnvironment.data.XHS_BROWSER_FLAGS),
       ignoredDefaultArgs: parseBrowserFlags(
         parsedEnvironment.data.XHS_IGNORE_DEFAULT_ARGS
@@ -117,6 +148,11 @@ export function loadRuntimeConfig(
         parsedEnvironment.data.XHS_KEEP_BROWSER_ALIVE,
         false,
         "XHS_KEEP_BROWSER_ALIVE"
+      ),
+      interactiveLoginOnMissingUser: parseBoolean(
+        parsedEnvironment.data.XHS_INTERACTIVE_LOGIN_ON_MISSING_USER,
+        false,
+        "XHS_INTERACTIVE_LOGIN_ON_MISSING_USER"
       )
     },
     logging: {
@@ -186,6 +222,14 @@ function parseExecutablePath(value: string | undefined): string | undefined {
 function parseOptionalNonEmptyString(value: string | undefined): string | undefined {
   if (value === undefined || value.trim() === "") {
     return undefined;
+  }
+
+  return value.trim();
+}
+
+function parseOptionalString(value: string | undefined, defaultValue: string): string {
+  if (value === undefined || value.trim() === "") {
+    return defaultValue;
   }
 
   return value.trim();
@@ -293,6 +337,46 @@ function parseCdpUrl(value: string | undefined): string | undefined {
   }
 
   return parsedUrl.toString();
+}
+
+function parsePositiveInteger(
+  value: string | undefined,
+  defaultValue: number,
+  variableName: string
+): number {
+  if (value === undefined || value.trim() === "") {
+    return defaultValue;
+  }
+
+  const parsedValue = Number(value.trim());
+
+  if (!Number.isInteger(parsedValue) || parsedValue <= 0) {
+    throw new ConfigurationError(`${variableName} must be a positive integer.`, [
+      `Received: ${value}`
+    ]);
+  }
+
+  return parsedValue;
+}
+
+function parsePositiveNumber(
+  value: string | undefined,
+  defaultValue: number,
+  variableName: string
+): number {
+  if (value === undefined || value.trim() === "") {
+    return defaultValue;
+  }
+
+  const parsedValue = Number(value.trim());
+
+  if (!Number.isFinite(parsedValue) || parsedValue <= 0) {
+    throw new ConfigurationError(`${variableName} must be a positive number.`, [
+      `Received: ${value}`
+    ]);
+  }
+
+  return parsedValue;
 }
 
 function parseBrowserFlags(value: string | undefined): readonly string[] {

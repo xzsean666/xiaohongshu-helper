@@ -33,12 +33,20 @@ export interface BrowserRuntimeConfig {
   readonly channel: BrowserChannel;
   readonly executablePath: string | undefined;
   readonly profileDirectory: string | undefined;
+  readonly locale: string;
+  readonly timezoneId: string;
+  readonly viewport: {
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly deviceScaleFactor: number;
   readonly flags: readonly string[];
   readonly ignoredDefaultArgs: readonly string[];
 }
 
 export interface RuntimeBehaviorConfig {
   readonly keepBrowserAlive: boolean;
+  readonly interactiveLoginOnMissingUser: boolean;
 }
 
 export interface NavigationConfig {

@@ -17,6 +17,8 @@ Completed:
 - Phase 2 start page navigation extension
 - isolated headless Chrome launch validation without touching the daily Chrome
   profile
+- interactive login fallback design: headless missing-user detection can open a
+  headed login window, then restart headless using the same isolated profile
 
 Not implemented by design:
 
@@ -36,8 +38,12 @@ Latest local validation:
   `/home/sean/.cache/xiaohongshu-helper/chrome-user-data`
 - start URL reached: `https://www.xiaohongshu.com/explore`
 - page title reached: `小红书 - 你的生活兴趣社区`
-- current user lookup: not found, because the isolated automation profile is
-  not logged in
+- interactive login fallback: succeeded
+- login release source: browser page close
+- second headless current user lookup: found
+- nickname: `小红薯6A20A326`
+- Xiaohongshu ID: `49314351135`
+- user ID: `6a1f883a0000000002000001`
 
 ## Architecture Summary
 
@@ -147,15 +153,18 @@ Immediate validation with the isolated automation profile:
 
 1. Use `XHS_USER_DATA_DIR=/home/sean/.cache/xiaohongshu-helper/chrome-user-data`.
 2. Use `XHS_BROWSER_MODE=launch`.
-3. Use `XHS_HEADLESS=true` for non-interactive validation, or `false` when the
-   user needs to log in manually to the isolated automation profile.
-4. Optionally set `XHS_START_URL`; it defaults to
+3. Use `XHS_HEADLESS=true`.
+4. Use `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER=true` when missing login should
+   open a visible login window.
+5. Optionally set `XHS_LOCALE`, `XHS_TIMEZONE_ID`, `XHS_VIEWPORT_WIDTH`,
+   `XHS_VIEWPORT_HEIGHT`, and `XHS_DEVICE_SCALE_FACTOR` for a consistent
+   desktop browser environment.
+6. Optionally set `XHS_START_URL`; it defaults to
    `https://www.xiaohongshu.com/`.
-5. Run `pnpm run dev`.
-6. Confirm structured logs show context creation, profile verification, start
+7. Run `pnpm run dev`.
+8. If the login window opens, log in and then press Enter or close that window.
+9. Confirm structured logs show context creation, profile verification, start
    page navigation, and current user lookup.
-7. If current user lookup is needed, log in to Xiaohongshu inside the isolated
-   automation profile first.
 
 Next feature phase candidates:
 
@@ -185,6 +194,9 @@ Chrome profile handling:
   instances
 - default local runs should use the isolated automation profile at
   `/home/sean/.cache/xiaohongshu-helper/chrome-user-data`
+- headless browsers cannot be used for manual login; if login is needed, open a
+  headed browser with the same isolated profile, close it after login, then
+  restart headless
 - use `XHS_BROWSER_MODE=connect` with a Chrome instance started on
   `http://127.0.0.1:9222` to reuse the original `Profile 7` session without
   launching a second Chrome
@@ -216,6 +228,10 @@ Implementation choices made:
   mode when omitted
 - connect mode requires an already-open `xiaohongshu.com` page and fails fast
   if one is not found
+- `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER=true` opens a headed login window only
+  after a headless run cannot find the current user
+- headed login and headless runs share locale, timezone, viewport, and device
+  scale factor settings from configuration
 - `XHS_BROWSER_CHANNEL=bundled` omits the Playwright channel option and uses
   bundled Chromium
 - `XHS_EXECUTABLE_PATH` takes precedence over `XHS_BROWSER_CHANNEL`

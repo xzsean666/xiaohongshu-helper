@@ -93,11 +93,17 @@ Minimum configuration:
 | `XHS_BROWSER_CHANNEL` | No | Browser channel, defaults to `chrome`; use `bundled` for Playwright Chromium |
 | `XHS_EXECUTABLE_PATH` | No | Explicit Chrome executable path |
 | `XHS_PROFILE_DIRECTORY` | No | Chrome profile directory name, passed as `--profile-directory` |
+| `XHS_LOCALE` | No | Browser locale, defaults to `zh-CN` |
+| `XHS_TIMEZONE_ID` | No | Browser timezone, defaults to `Asia/Shanghai` |
+| `XHS_VIEWPORT_WIDTH` | No | Browser viewport width, defaults to `1366` |
+| `XHS_VIEWPORT_HEIGHT` | No | Browser viewport height, defaults to `768` |
+| `XHS_DEVICE_SCALE_FACTOR` | No | Browser device scale factor, defaults to `1` |
 | `XHS_BROWSER_FLAGS` | No | JSON string array or comma-separated browser launch flags |
 | `XHS_IGNORE_DEFAULT_ARGS` | No | Playwright default launch arguments to remove |
 | `XHS_START_URL` | No | Page opened after profile verification, defaults to `https://www.xiaohongshu.com/` |
 | `XHS_LOG_LEVEL` | No | Structured log level, defaults to `info` |
 | `XHS_KEEP_BROWSER_ALIVE` | No | Whether to keep browser open for manual inspection, defaults to `false` |
+| `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER` | No | Whether to open a headed login window after a headless missing-user result, defaults to `false` |
 
 Future configuration:
 
@@ -123,9 +129,14 @@ Configuration rules:
 - `XHS_EXECUTABLE_PATH` must be an absolute file path when provided
 - `XHS_PROFILE_DIRECTORY` should be used instead of embedding
   `--profile-directory` inside `XHS_BROWSER_FLAGS`
+- browser locale, timezone, viewport, and device scale factor must be applied
+  through browser context options so headed login and headless runs share one
+  consistent desktop environment
 - `XHS_IGNORE_DEFAULT_ARGS` should be used sparingly because removing required
   Playwright defaults can break automation
 - `XHS_START_URL` must use `http` or `https`
+- `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER=true` is only supported in `launch`
+  mode; it must not attempt to log in inside a headless browser
 
 ## Module Contracts
 
