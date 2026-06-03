@@ -15,6 +15,8 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
     const runtimeConfig = loadRuntimeConfig({
       XHS_USER_DATA_DIR: userDataDir,
       XHS_PROFILE_NAME: "automation-profile",
+      XHS_BROWSER_MODE: "connect",
+      XHS_CDP_URL: "http://127.0.0.1:9222",
       XHS_HEADLESS: "true",
       XHS_BROWSER_CHANNEL: "bundled",
       XHS_EXECUTABLE_PATH: process.execPath,
@@ -29,6 +31,8 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
 
     assert.equal(runtimeConfig.profile.userDataDir, userDataDir);
     assert.equal(runtimeConfig.profile.profileName, "automation-profile");
+    assert.equal(runtimeConfig.browser.connectionMode, "connect");
+    assert.equal(runtimeConfig.browser.cdpUrl, "http://127.0.0.1:9222/");
     assert.equal(runtimeConfig.browser.headless, true);
     assert.equal(runtimeConfig.browser.channel, "bundled");
     assert.equal(runtimeConfig.browser.executablePath, process.execPath);
@@ -61,6 +65,8 @@ test("loadRuntimeConfig applies safe defaults", () => {
     });
 
     assert.equal(runtimeConfig.browser.headless, false);
+    assert.equal(runtimeConfig.browser.connectionMode, "launch");
+    assert.equal(runtimeConfig.browser.cdpUrl, undefined);
     assert.equal(runtimeConfig.browser.channel, "chrome");
     assert.equal(runtimeConfig.browser.executablePath, undefined);
     assert.equal(runtimeConfig.browser.profileDirectory, undefined);
@@ -142,6 +148,24 @@ test("loadRuntimeConfig rejects invalid start URLs", () => {
           XHS_USER_DATA_DIR: userDataDir,
           XHS_PROFILE_NAME: "automation-profile",
           XHS_START_URL: "not-a-url"
+        }),
+      ConfigurationError
+    );
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test("loadRuntimeConfig rejects invalid CDP URLs", () => {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "xhs-profile-"));
+
+  try {
+    assert.throws(
+      () =>
+        loadRuntimeConfig({
+          XHS_USER_DATA_DIR: userDataDir,
+          XHS_PROFILE_NAME: "automation-profile",
+          XHS_CDP_URL: "not-a-url"
         }),
       ConfigurationError
     );

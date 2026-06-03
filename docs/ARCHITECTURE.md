@@ -104,6 +104,8 @@ Input:
 
 - `user_data_dir`
 - `profile_name`
+- `browser_mode`
+- `cdp_url`
 - `headless`
 - `browser_channel`
 - `executable_path`
@@ -164,6 +166,7 @@ Rules:
 Purpose:
 
 - create and close Playwright persistent browser context
+- connect to an existing Chrome over CDP when configured
 - load the configured Chrome user data directory
 - apply browser channel, executable path, profile directory, launch options, and
   flags
@@ -188,6 +191,7 @@ Rules:
 - no storage logic
 - profile path handling must be explicit
 - same profile directory must not be used by multiple browser instances
+- connect mode must disconnect from Chrome without closing the user's browser
 
 ### Context Module
 

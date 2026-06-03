@@ -54,8 +54,10 @@ XHS_BROWSER_CHANNEL=bundled
 Minimum environment:
 
 ```text
-XHS_USER_DATA_DIR=/absolute/path/to/chrome/user-data-dir
-XHS_PROFILE_NAME=profile-name
+XHS_USER_DATA_DIR=/home/sean/.config/google-chrome
+XHS_PROFILE_NAME="Profile 7"
+XHS_BROWSER_MODE=connect
+XHS_CDP_URL=http://127.0.0.1:9222
 XHS_HEADLESS=false
 XHS_BROWSER_CHANNEL=chrome
 XHS_EXECUTABLE_PATH=/opt/google/chrome/google-chrome
@@ -72,6 +74,8 @@ Defaults:
 | Name | Default |
 | --- | --- |
 | `XHS_HEADLESS` | `false` |
+| `XHS_BROWSER_MODE` | `launch` |
+| `XHS_CDP_URL` | unset |
 | `XHS_BROWSER_CHANNEL` | `chrome` |
 | `XHS_EXECUTABLE_PATH` | unset |
 | `XHS_PROFILE_DIRECTORY` | unset |
@@ -85,6 +89,11 @@ Notes:
 
 - `XHS_USER_DATA_DIR` must point to a user data directory that is not in active
   use by another Chrome or Playwright process.
+- Use `XHS_BROWSER_MODE=connect` to attach to an already-open Chrome instance
+  over CDP. This avoids launching a second Chrome with the same user data
+  directory.
+- To use `connect` mode, Chrome must be started with a remote debugging port
+  before the project runs.
 - For persistent Playwright contexts, the user data directory is the parent of
   the Chrome profile path shown by `chrome://version`.
 - Do not use the everyday default Chrome profile for automation. Use a separate
@@ -140,8 +149,10 @@ pnpm run dev
 Example using inline environment variables:
 
 ```text
-XHS_USER_DATA_DIR=/absolute/path/to/chrome/user-data-dir \
-XHS_PROFILE_NAME=automation-profile \
+XHS_USER_DATA_DIR=/home/sean/.config/google-chrome \
+XHS_PROFILE_NAME="Profile 7" \
+XHS_BROWSER_MODE=connect \
+XHS_CDP_URL=http://127.0.0.1:9222 \
 XHS_EXECUTABLE_PATH=/opt/google/chrome/google-chrome \
 XHS_PROFILE_DIRECTORY="Profile 7" \
 XHS_START_URL=https://www.xiaohongshu.com/ \
@@ -149,21 +160,37 @@ XHS_KEEP_BROWSER_ALIVE=true \
 pnpm run dev
 ```
 
+Start Chrome for `connect` mode:
+
+```text
+/opt/google/chrome/google-chrome \
+  --remote-debugging-address=127.0.0.1 \
+  --remote-debugging-port=9222 \
+  --user-data-dir=/home/sean/.config/google-chrome \
+  --profile-directory="Profile 7"
+```
+
+Chrome must not already be running with the same user data directory when this
+command starts. After it starts this way, the framework connects to it and does
+not launch another Chrome.
+
 ## Profile Preparation
 
 The framework does not log in to Xiaohongshu accounts.
 
 User responsibilities:
 
-- create or choose an automation-specific Chrome profile
+- start Chrome with the intended profile and remote debugging port when using
+  `connect` mode
 - log in manually outside the framework
-- close Chrome before handing the profile directory to the framework
+- keep that Chrome open while the framework runs
 - maintain account and session lifecycle
 
 Framework responsibilities:
 
 - load the provided profile directory
-- create a persistent context
+- create a persistent context in `launch` mode or connect to the existing
+  default context in `connect` mode
 - verify that a page can be used
 - print profile metadata without exposing sensitive session data
 

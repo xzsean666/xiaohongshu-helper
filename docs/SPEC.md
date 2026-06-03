@@ -87,6 +87,8 @@ Minimum configuration:
 | --- | --- | --- |
 | `XHS_USER_DATA_DIR` | Yes | Chrome user data directory used by Playwright persistent context |
 | `XHS_PROFILE_NAME` | Yes | Human-readable profile name printed in logs |
+| `XHS_BROWSER_MODE` | No | `launch` starts Chrome, `connect` attaches to an existing Chrome over CDP |
+| `XHS_CDP_URL` | No | CDP endpoint used in `connect` mode |
 | `XHS_HEADLESS` | No | Browser headless mode, defaults to `false` |
 | `XHS_BROWSER_CHANNEL` | No | Browser channel, defaults to `chrome`; use `bundled` for Playwright Chromium |
 | `XHS_EXECUTABLE_PATH` | No | Explicit Chrome executable path |
@@ -114,6 +116,9 @@ Configuration rules:
 - invalid required configuration is non-recoverable
 - modules receive a validated configuration object instead of reading
   environment variables directly
+- `XHS_BROWSER_MODE=connect` attaches to an existing Chrome and must not close
+  the user's browser
+- `XHS_CDP_URL` must use `http`, `https`, `ws`, or `wss`
 - `XHS_BROWSER_FLAGS` should use JSON when a flag value contains commas
 - `XHS_EXECUTABLE_PATH` must be an absolute file path when provided
 - `XHS_PROFILE_DIRECTORY` should be used instead of embedding
@@ -158,6 +163,8 @@ Failure mode:
 Input:
 
 - profile path
+- browser mode
+- CDP URL
 - headless setting
 - browser channel
 - executable path
@@ -301,6 +308,8 @@ Runtime configuration:
 RuntimeConfig
   profile.userDataDir
   profile.profileName
+  browser.connectionMode
+  browser.cdpUrl
   browser.headless
   browser.channel
   browser.executablePath

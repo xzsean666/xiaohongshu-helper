@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import type {
   BrowserChannel,
+  BrowserConnectionMode,
   LogLevel,
   RuntimeConfig
 } from "../types/runtime.js";
@@ -30,9 +31,16 @@ const browserChannels = [
   "msedge-canary"
 ] as const satisfies readonly BrowserChannel[];
 
+const browserConnectionModes = [
+  "launch",
+  "connect"
+] as const satisfies readonly BrowserConnectionMode[];
+
 const runtimeEnvironmentSchema = z.object({
   XHS_USER_DATA_DIR: z.string().trim().min(1),
   XHS_PROFILE_NAME: z.string().trim().min(1),
+  XHS_BROWSER_MODE: z.string().optional(),
+  XHS_CDP_URL: z.string().optional(),
   XHS_HEADLESS: z.string().optional(),
   XHS_BROWSER_CHANNEL: z.string().optional(),
   XHS_EXECUTABLE_PATH: z.string().optional(),
@@ -80,6 +88,10 @@ export function loadRuntimeConfig(
       profileName: parsedEnvironment.data.XHS_PROFILE_NAME
     },
     browser: {
+      connectionMode: parseBrowserConnectionMode(
+        parsedEnvironment.data.XHS_BROWSER_MODE
+      ),
+      cdpUrl: parseCdpUrl(parsedEnvironment.data.XHS_CDP_URL),
       headless: parseBoolean(
         parsedEnvironment.data.XHS_HEADLESS,
         false,
@@ -220,6 +232,25 @@ function parseLogLevel(value: string | undefined): LogLevel {
   ]);
 }
 
+function parseBrowserConnectionMode(
+  value: string | undefined
+): BrowserConnectionMode {
+  if (value === undefined || value.trim() === "") {
+    return "launch";
+  }
+
+  const normalizedValue = value.trim().toLowerCase();
+
+  if (isBrowserConnectionMode(normalizedValue)) {
+    return normalizedValue;
+  }
+
+  throw new ConfigurationError("XHS_BROWSER_MODE is not supported.", [
+    `Received: ${value}`,
+    `Allowed: ${browserConnectionModes.join(", ")}`
+  ]);
+}
+
 function parseBrowserChannel(value: string | undefined): BrowserChannel {
   if (value === undefined || value.trim() === "") {
     return "chrome";
@@ -235,6 +266,33 @@ function parseBrowserChannel(value: string | undefined): BrowserChannel {
     `Received: ${value}`,
     `Allowed: ${browserChannels.join(", ")}`
   ]);
+}
+
+function parseCdpUrl(value: string | undefined): string | undefined {
+  if (value === undefined || value.trim() === "") {
+    return undefined;
+  }
+
+  const trimmedValue = value.trim();
+
+  let parsedUrl: URL;
+
+  try {
+    parsedUrl = new URL(trimmedValue);
+  } catch {
+    throw new ConfigurationError("XHS_CDP_URL must be a valid URL.", [
+      `Received: ${value}`
+    ]);
+  }
+
+  if (!["http:", "https:", "ws:", "wss:"].includes(parsedUrl.protocol)) {
+    throw new ConfigurationError(
+      "XHS_CDP_URL must use http, https, ws, or wss.",
+      [`Received: ${value}`]
+    );
+  }
+
+  return parsedUrl.toString();
 }
 
 function parseBrowserFlags(value: string | undefined): readonly string[] {
@@ -306,6 +364,10 @@ function parseJsonBrowserFlags(value: string): readonly string[] {
 
 function isLogLevel(value: string): value is LogLevel {
   return logLevels.includes(value as LogLevel);
+}
+
+function isBrowserConnectionMode(value: string): value is BrowserConnectionMode {
+  return browserConnectionModes.includes(value as BrowserConnectionMode);
 }
 
 function isBrowserChannel(value: string): value is BrowserChannel {

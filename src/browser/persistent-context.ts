@@ -1,16 +1,35 @@
-import { chromium, type BrowserContext } from "playwright";
+import { chromium, type Browser, type BrowserContext } from "playwright";
 import type { Logger } from "pino";
 import type { BrowserRuntimeConfig, ProfileConfig } from "../types/runtime.js";
 
-export async function createPersistentBrowserContext(
+export interface BrowserSession {
+  readonly browserContext: BrowserContext;
+  readonly connectedBrowser: Browser | undefined;
+  readonly closeMode: "context" | "disconnect";
+}
+
+export async function createBrowserSession(
   profileConfig: ProfileConfig,
   browserConfig: BrowserRuntimeConfig,
   logger: Logger
-): Promise<BrowserContext> {
+): Promise<BrowserSession> {
+  if (browserConfig.connectionMode === "connect") {
+    return connectToExistingBrowserContext(browserConfig, logger);
+  }
+
+  return launchPersistentBrowserContext(profileConfig, browserConfig, logger);
+}
+
+async function launchPersistentBrowserContext(
+  profileConfig: ProfileConfig,
+  browserConfig: BrowserRuntimeConfig,
+  logger: Logger
+): Promise<BrowserSession> {
   logger.info(
     {
       module: "browser",
       stage: "context_creation_started",
+      connectionMode: browserConfig.connectionMode,
       profileName: profileConfig.profileName,
       userDataDir: profileConfig.userDataDir,
       headless: browserConfig.headless,
@@ -60,13 +79,80 @@ export async function createPersistentBrowserContext(
     "Persistent browser context created."
   );
 
-  return browserContext;
+  return {
+    browserContext,
+    connectedBrowser: undefined,
+    closeMode: "context"
+  };
 }
 
-export async function closePersistentBrowserContext(
-  browserContext: BrowserContext,
+async function connectToExistingBrowserContext(
+  browserConfig: BrowserRuntimeConfig,
+  logger: Logger
+): Promise<BrowserSession> {
+  const cdpUrl = browserConfig.cdpUrl ?? "http://127.0.0.1:9222";
+
+  logger.info(
+    {
+      module: "browser",
+      stage: "browser_connect_started",
+      connectionMode: browserConfig.connectionMode,
+      cdpUrl
+    },
+    "Connecting to existing browser over CDP."
+  );
+
+  const browser = await chromium.connectOverCDP(cdpUrl);
+  const browserContext = browser.contexts()[0];
+
+  if (browserContext === undefined) {
+    await browser.close();
+    throw new Error("Connected browser did not expose a default context.");
+  }
+
+  logger.info(
+    {
+      module: "browser",
+      stage: "browser_connect_completed",
+      contextCount: browser.contexts().length,
+      pageCount: browserContext.pages().length
+    },
+    "Connected to existing browser over CDP."
+  );
+
+  return {
+    browserContext,
+    connectedBrowser: browser,
+    closeMode: "disconnect"
+  };
+}
+
+export async function closeBrowserSession(
+  browserSession: BrowserSession,
   logger: Logger
 ): Promise<void> {
+  if (browserSession.closeMode === "disconnect") {
+    logger.info(
+      {
+        module: "browser",
+        stage: "browser_disconnect_started"
+      },
+      "Disconnecting from existing browser."
+    );
+
+    await browserSession.connectedBrowser?.close();
+
+    logger.info(
+      {
+        module: "browser",
+        stage: "browser_disconnect_completed"
+      },
+      "Disconnected from existing browser."
+    );
+
+    return;
+  }
+
   logger.info(
     {
       module: "browser",
@@ -75,7 +161,7 @@ export async function closePersistentBrowserContext(
     "Closing persistent browser context."
   );
 
-  await browserContext.close();
+  await browserSession.browserContext.close();
 
   logger.info(
     {

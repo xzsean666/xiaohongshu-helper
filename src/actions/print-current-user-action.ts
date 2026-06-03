@@ -96,7 +96,15 @@ async function findCurrentUserProfileUrl(
     .filter({ hasText: /^我$/ })
     .first();
 
-  const href = await currentUserLink.getAttribute("href");
+  let href: string | null;
+
+  try {
+    href = await currentUserLink.getAttribute("href", {
+      timeout: 5_000
+    });
+  } catch {
+    return "";
+  }
 
   if (href === null) {
     return "";

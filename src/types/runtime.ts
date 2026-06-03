@@ -19,12 +19,16 @@ export type BrowserChannel =
   | "msedge-dev"
   | "msedge-canary";
 
+export type BrowserConnectionMode = "launch" | "connect";
+
 export interface ProfileConfig {
   readonly userDataDir: string;
   readonly profileName: string;
 }
 
 export interface BrowserRuntimeConfig {
+  readonly connectionMode: BrowserConnectionMode;
+  readonly cdpUrl: string | undefined;
   readonly headless: boolean;
   readonly channel: BrowserChannel;
   readonly executablePath: string | undefined;

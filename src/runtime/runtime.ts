@@ -1,10 +1,14 @@
-import type { BrowserContext } from "playwright";
 import {
-  closePersistentBrowserContext,
-  createPersistentBrowserContext
+  closeBrowserSession,
+  createBrowserSession,
+  type BrowserSession
 } from "../browser/persistent-context.js";
 import { loadRuntimeConfig } from "../config/runtime-config.js";
-import { createPageSession } from "../context/page-session.js";
+import {
+  closePageSession,
+  createPageSession,
+  type PageSession
+} from "../context/page-session.js";
 import { openStartPageAction } from "../actions/open-start-page-action.js";
 import { printCurrentUserAction } from "../actions/print-current-user-action.js";
 import { verifyProfileAction } from "../actions/verify-profile-action.js";
@@ -16,15 +20,16 @@ export async function runMvpRuntime(
 ): Promise<RuntimeExecutionResult> {
   const runtimeConfig = loadRuntimeConfig(environmentVariables);
   const logger = createLogger(runtimeConfig.logging);
-  let browserContext: BrowserContext | undefined;
-  let browserContextClosed = false;
+  let browserSession: BrowserSession | undefined;
+  let pageSession: PageSession | undefined;
+  let browserSessionClosed = false;
 
-  const closeBrowserContextOnce = async (reason: string): Promise<void> => {
-    if (browserContext === undefined || browserContextClosed) {
+  const closeBrowserSessionOnce = async (reason: string): Promise<void> => {
+    if (browserSession === undefined || browserSessionClosed) {
       return;
     }
 
-    browserContextClosed = true;
+    browserSessionClosed = true;
 
     logger.info(
       {
@@ -35,7 +40,11 @@ export async function runMvpRuntime(
       "Runtime shutdown started."
     );
 
-    await closePersistentBrowserContext(browserContext, logger);
+    if (pageSession !== undefined) {
+      await closePageSession(pageSession, logger);
+    }
+
+    await closeBrowserSession(browserSession, logger);
 
     logger.info(
       {
@@ -58,19 +67,27 @@ export async function runMvpRuntime(
         browserChannel: runtimeConfig.browser.channel,
         executablePath: runtimeConfig.browser.executablePath,
         profileDirectory: runtimeConfig.browser.profileDirectory,
+        connectionMode: runtimeConfig.browser.connectionMode,
+        cdpUrl: runtimeConfig.browser.cdpUrl,
         startUrl: runtimeConfig.navigation.startUrl,
         keepBrowserAlive: runtimeConfig.runtime.keepBrowserAlive
       },
       "Runtime configuration loaded."
     );
 
-    browserContext = await createPersistentBrowserContext(
+    browserSession = await createBrowserSession(
       runtimeConfig.profile,
       runtimeConfig.browser,
       logger
     );
 
-    const pageSession = await createPageSession(browserContext, logger);
+    pageSession = await createPageSession(
+      browserSession.browserContext,
+      logger,
+      {
+        preferNewPage: runtimeConfig.browser.connectionMode === "connect"
+      }
+    );
     const verificationResult = await verifyProfileAction(
       pageSession,
       runtimeConfig.profile,
@@ -112,7 +129,7 @@ export async function runMvpRuntime(
 
     throw error;
   } finally {
-    await closeBrowserContextOnce("runtime_finished");
+    await closeBrowserSessionOnce("runtime_finished");
   }
 }
 

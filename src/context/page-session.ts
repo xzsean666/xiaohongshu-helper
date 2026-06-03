@@ -7,11 +7,18 @@ export interface PageSession {
   readonly createdNewPage: boolean;
 }
 
+export interface PageSessionOptions {
+  readonly preferNewPage: boolean;
+}
+
 export async function createPageSession(
   browserContext: BrowserContext,
-  logger: Logger
+  logger: Logger,
+  options: PageSessionOptions = { preferNewPage: false }
 ): Promise<PageSession> {
-  const existingPage = browserContext.pages().find((page) => !page.isClosed());
+  const existingPage = options.preferNewPage
+    ? undefined
+    : browserContext.pages().find((page) => !page.isClosed());
   const page = existingPage ?? (await browserContext.newPage());
   const createdNewPage = existingPage === undefined;
 
@@ -32,3 +39,29 @@ export async function createPageSession(
   };
 }
 
+export async function closePageSession(
+  pageSession: PageSession,
+  logger: Logger
+): Promise<void> {
+  if (!pageSession.createdNewPage || pageSession.page.isClosed()) {
+    return;
+  }
+
+  logger.info(
+    {
+      module: "context",
+      stage: "page_session_close_started"
+    },
+    "Closing page session."
+  );
+
+  await pageSession.page.close();
+
+  logger.info(
+    {
+      module: "context",
+      stage: "page_session_close_completed"
+    },
+    "Page session closed."
+  );
+}

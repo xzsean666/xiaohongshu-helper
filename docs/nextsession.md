@@ -162,8 +162,12 @@ For the next feature phase:
 
 Chrome profile handling:
 
-- a profile directory cannot be reused by multiple active browser instances
-- automating the everyday default Chrome profile can be unreliable and unsafe
+- a Chrome user data directory cannot be reused by multiple active browser
+  instances
+- use `XHS_BROWSER_MODE=connect` with a Chrome instance started on
+  `http://127.0.0.1:9222` to reuse the original `Profile 7` session without
+  launching a second Chrome
+- launch mode still requires exclusive access to `XHS_USER_DATA_DIR`
 - Chrome remote debugging behavior changed in Chrome 136, so automation should
   use a separate non-standard user data directory
 - the default browser channel is `chrome`; set `XHS_BROWSER_CHANNEL=bundled`
@@ -179,6 +183,10 @@ Implementation choices made:
 
 - TypeScript is used for explicit contracts
 - default browser channel is `chrome`
+- `XHS_BROWSER_MODE=launch` starts Chrome and needs exclusive profile access
+- `XHS_BROWSER_MODE=connect` attaches to an already-open Chrome over CDP
+- `XHS_CDP_URL` defaults operationally to `http://127.0.0.1:9222` in connect
+  mode when omitted
 - `XHS_BROWSER_CHANNEL=bundled` omits the Playwright channel option and uses
   bundled Chromium
 - `XHS_EXECUTABLE_PATH` takes precedence over `XHS_BROWSER_CHANNEL`
