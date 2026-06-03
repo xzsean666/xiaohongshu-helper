@@ -85,10 +85,10 @@ export async function runMvpRuntime(
           module: "runtime",
           stage: "keep_alive_started"
         },
-        "Browser keep-alive mode is active. Press Ctrl+C to shutdown."
+        "Browser keep-alive mode is active. Press Enter to shutdown cleanly."
       );
 
-      await waitForShutdownSignal(logger);
+      await waitForKeepAliveRelease(logger);
     }
 
     return {
@@ -111,27 +111,56 @@ export async function runMvpRuntime(
   }
 }
 
-function waitForShutdownSignal(
+function waitForKeepAliveRelease(
   logger: ReturnType<typeof createLogger>
 ): Promise<void> {
   return new Promise((resolve) => {
-    const handleShutdownSignal = (signal: NodeJS.Signals): void => {
+    let releaseReceived = false;
+
+    const finishKeepAlive = (
+      source: "stdin" | "signal",
+      signal?: NodeJS.Signals
+    ): void => {
+      if (releaseReceived) {
+        return;
+      }
+
+      releaseReceived = true;
       process.off("SIGINT", handleShutdownSignal);
       process.off("SIGTERM", handleShutdownSignal);
+
+      if (process.stdin.isTTY) {
+        process.stdin.off("data", handleStdinData);
+        process.stdin.pause();
+      }
 
       logger.info(
         {
           module: "runtime",
-          stage: "shutdown_signal_received",
+          stage: "keep_alive_release_received",
+          source,
           signal
         },
-        "Shutdown signal received."
+        "Keep-alive release received."
       );
 
       resolve();
     };
 
+    const handleShutdownSignal = (signal: NodeJS.Signals): void => {
+      finishKeepAlive("signal", signal);
+    };
+
+    const handleStdinData = (): void => {
+      finishKeepAlive("stdin");
+    };
+
     process.once("SIGINT", handleShutdownSignal);
     process.once("SIGTERM", handleShutdownSignal);
+
+    if (process.stdin.isTTY) {
+      process.stdin.resume();
+      process.stdin.once("data", handleStdinData);
+    }
   });
 }

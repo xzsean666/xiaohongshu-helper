@@ -178,7 +178,8 @@ Implementation choices made:
   bundled Chromium
 - `XHS_BROWSER_FLAGS` accepts JSON string arrays or comma-separated lists
 - `XHS_START_URL` defaults to `https://www.xiaohongshu.com/`
-- keep-alive waits for `SIGINT` or `SIGTERM`
+- keep-alive waits for Enter in an interactive terminal; `SIGINT` and `SIGTERM`
+  are still handled as fallbacks
 - tests use Node built-in test runner after TypeScript compilation
 
 ## Do Not Do Yet

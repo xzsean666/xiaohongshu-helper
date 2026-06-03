@@ -90,6 +90,8 @@ Notes:
 - `XHS_START_URL` must be an `http` or `https` URL. It is opened after Profile
   verification so the run can confirm the logged-in browser state reaches the
   target site.
+- When `XHS_KEEP_BROWSER_ALIVE=true`, press Enter in the terminal to close the
+  browser cleanly after inspection.
 
 ## Run Commands
 
@@ -163,6 +165,7 @@ A successful run should show structured logs for:
 - active user data directory
 - page availability
 - keep-alive mode or shutdown
+- clean shutdown after Enter when keep-alive mode is enabled
 
 ## Troubleshooting Rules
 

@@ -365,6 +365,7 @@ Step 4 implementation will be accepted when:
 - a browser page is available after context creation
 - configured start URL can be opened
 - browser can remain open when keep-alive mode is enabled
+- pressing Enter during keep-alive closes the browser cleanly
 - resources close cleanly when keep-alive mode is disabled or interrupted
 
 ## Phase Roadmap
