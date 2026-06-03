@@ -118,7 +118,9 @@ Docs:
   target
 - `docs/PLAYWRIGHT_MANUAL_LOGIN_BACKGROUND_RUNTIME.md`: reusable design pattern
   for isolated Playwright profiles, headed manual login fallback, and headless
-  background runs
+  background runs. It also documents visible debug mode with `headless=false`
+  and explicitly states that the pattern cannot guarantee avoidance of platform
+  risk controls.
 - `docs/nextsession.md`: this handoff file
 
 Implementation:

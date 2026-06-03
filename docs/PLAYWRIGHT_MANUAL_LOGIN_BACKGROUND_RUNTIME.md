@@ -36,6 +36,10 @@ Run authenticated automation
 The goal is not to bypass platform controls. The goal is to keep browser state
 stable, explicit, and maintainable.
 
+This document is intended to be implementation-ready for another engineer or AI
+agent. A correct implementation should be able to reproduce the same lifecycle
+without reading this project's source code.
+
 ## When To Use This Pattern
 
 Use this pattern when:
@@ -55,6 +59,31 @@ Do not use this pattern when:
   profile isolation
 - the user expects automation to share an actively used daily Chrome profile
 
+## Guarantee Boundary
+
+This pattern does not guarantee that a target platform will never apply risk
+controls, verification challenges, rate limits, or account restrictions.
+
+What this pattern does provide:
+
+- avoids locking or mutating the user's daily Chrome profile
+- preserves login state in an isolated automation profile
+- keeps headed login and headless execution on one consistent browser profile
+- keeps browser environment settings explicit and repeatable
+- avoids storing credentials in config files
+- avoids opaque default "stealth" patches as an architecture dependency
+
+What this pattern does not provide:
+
+- no promise that a platform will treat automation as a normal human session
+- no bypass of captcha, MFA, bot checks, or platform verification
+- no automatic credential entry
+- no browser fingerprint spoofing strategy
+- no permission to violate the target platform's terms or access controls
+
+Use normal traffic limits, respect user account safety, and prefer official APIs
+when they are available.
+
 ## Core Constraints
 
 ### Headless Cannot Be The Login Surface
@@ -62,6 +91,11 @@ Do not use this pattern when:
 Manual login must happen in a visible browser window.
 
 Headless mode is for background work after login state already exists.
+
+For debugging, the same runtime may be launched with `headless=false`. In that
+mode, keep the same isolated profile and the same browser environment settings,
+but run the full automation in a visible browser so a developer can observe page
+state and behavior.
 
 ### Use An Isolated Automation Profile
 
@@ -312,6 +346,32 @@ Run authenticated tasks
 Close browser context
 ```
 
+### Visible Debug Run
+
+Use this lifecycle when the developer wants to watch automation behavior:
+
+```text
+Load config
+        |
+        v
+Launch isolated profile with headless=false
+        |
+        v
+Open start URL
+        |
+        v
+Detect authentication
+        |
+        v
+Run tasks visibly
+        |
+        v
+Close browser context
+```
+
+The debug run should not switch to the user's daily Chrome profile. The only
+change from a background run should be the headless flag.
+
 ### First Run Or Expired Login
 
 ```text
@@ -423,6 +483,17 @@ APP_IGNORE_DEFAULT_ARGS='[]'
 
 Project-specific names can be used, but keep the same structure.
 
+For visible debugging:
+
+```text
+APP_BROWSER_HEADLESS=false
+APP_INTERACTIVE_LOGIN_ON_MISSING_AUTH=false
+```
+
+Set `APP_INTERACTIVE_LOGIN_ON_MISSING_AUTH=false` during a fully visible debug
+run because the whole browser is already visible. Keep it enabled for normal
+headless background runs that need an automatic login fallback.
+
 ## Browser Environment Parameters
 
 Use normal, consistent desktop browser parameters:
@@ -441,6 +512,7 @@ Avoid:
 - mixing mobile and desktop signals accidentally
 - changing locale, timezone, and viewport between login and headless runs
 - injecting opaque stealth scripts as a default architecture decision
+- assuming a browser parameter set can eliminate all platform risk controls
 
 The same environment parameters must apply to:
 
@@ -502,6 +574,16 @@ After release:
 - rerun auth detection
 - proceed only if authentication is found
 
+For visible debug mode:
+
+```text
+APP_BROWSER_HEADLESS=false
+```
+
+The runtime should open the normal automation window immediately and let the
+developer watch the full run. This is useful while building selectors, observing
+navigation, diagnosing login state, and understanding site UI changes.
+
 ## Error Handling
 
 Recoverable:
@@ -534,6 +616,8 @@ Integration tests:
 - missing auth opens headed login fallback
 - headed close restarts headless
 - authenticated profile skips headed login
+- headless=false visible debug mode uses the same isolated profile and does not
+  open a second browser with the same user data directory
 - no automation process remains after shutdown
 
 Manual validation:
@@ -545,7 +629,9 @@ Manual validation:
 4. If login is missing, complete login in the headed automation window.
 5. Close headed automation window.
 6. Confirm headless run resumes and prints authenticated user summary.
-7. Confirm no automation Chrome process remains.
+7. Run once with `headless=false` for visible debugging and confirm it still
+   uses the isolated profile.
+8. Confirm no automation Chrome process remains.
 ```
 
 ## Security Rules
@@ -569,6 +655,10 @@ Avoid:
 - creating new pages in a shared CDP-connected daily Chrome process
 - making task modules responsible for browser startup
 - scattering environment variable reads across the codebase
+- documenting or promising that the pattern will never trigger platform risk
+  controls
+- changing the user data directory when switching between headless and visible
+  debug mode
 
 ## Reusable Implementation Checklist
 
@@ -585,8 +675,10 @@ Avoid:
 11. Run auth detector again.
 12. Continue only when authentication is confirmed.
 13. Close browser context in `finally`.
-14. Check for residual browser processes during validation.
-15. Commit docs and config examples with the implementation.
+14. Support `headless=false` visible debug mode through config only.
+15. Check for residual browser processes during validation.
+16. Document the risk-control boundary and avoid making no-risk guarantees.
+17. Commit docs and config examples with the implementation.
 
 ## Mapping To This Project
 
