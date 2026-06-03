@@ -104,9 +104,12 @@ Implementation:
 - `src/context/page-session.ts`: page session creation
 - `src/actions/verify-profile-action.ts`: profile availability verification
 - `src/actions/open-start-page-action.ts`: open the configured start URL
+- `src/actions/print-current-user-action.ts`: open the current user profile and
+  print visible account metadata
 - `src/runtime/runtime.ts`: boot, run, keep-alive, shutdown lifecycle
 - `src/main.ts`: process entry point
 - `src/types/start-page-navigation.ts`: start page navigation result contract
+- `src/types/current-user.ts`: current user result contract
 - `src/types/runtime-result.ts`: runtime result contract
 - `tests/runtime-config.test.ts`: configuration validation tests
 
@@ -132,8 +135,8 @@ Immediate validation still requiring a real local profile:
 7. Optionally set `XHS_START_URL`; it defaults to
    `https://www.xiaohongshu.com/`.
 8. Run `pnpm run dev`.
-9. Confirm structured logs show context creation, profile verification, and
-   start page navigation.
+9. Confirm structured logs show context creation, profile verification, start
+   page navigation, and current user lookup.
 
 Next feature phase candidates:
 

@@ -177,6 +177,7 @@ A successful run should show structured logs for:
 - profile verification started
 - start page navigation started
 - final URL and page title after navigation
+- current user nickname, Xiaohongshu ID, user ID, and profile URL
 - active profile name
 - active user data directory
 - page availability

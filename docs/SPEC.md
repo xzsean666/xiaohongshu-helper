@@ -222,6 +222,23 @@ Expected behavior:
 - logs start URL, final URL, page title, and page ready state
 - does not inspect cookies, tokens, local storage, or account secrets
 
+### Print Current User Action
+
+Input:
+
+- page session after start page navigation
+
+Output:
+
+- visible current user metadata
+
+Expected behavior:
+
+- finds the sidebar current-user profile link labeled `我`
+- opens the visible profile page
+- logs nickname, Xiaohongshu ID, user ID, description, and profile URL
+- does not inspect cookies, tokens, local storage, or account secrets
+
 ### Transform
 
 Input:
@@ -271,6 +288,8 @@ Required current log events:
 - profile verification completed
 - start page navigation started
 - start page navigation completed
+- current user lookup started
+- current user lookup completed
 - shutdown started
 - shutdown completed
 

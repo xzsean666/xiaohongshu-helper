@@ -6,6 +6,7 @@ import {
 import { loadRuntimeConfig } from "../config/runtime-config.js";
 import { createPageSession } from "../context/page-session.js";
 import { openStartPageAction } from "../actions/open-start-page-action.js";
+import { printCurrentUserAction } from "../actions/print-current-user-action.js";
 import { verifyProfileAction } from "../actions/verify-profile-action.js";
 import { createLogger, serializeError } from "../monitoring/logger.js";
 import type { RuntimeExecutionResult } from "../types/runtime-result.js";
@@ -80,6 +81,7 @@ export async function runMvpRuntime(
       runtimeConfig.navigation,
       logger
     );
+    const currentUserResult = await printCurrentUserAction(pageSession, logger);
 
     if (runtimeConfig.runtime.keepBrowserAlive) {
       logger.info(
@@ -95,7 +97,8 @@ export async function runMvpRuntime(
 
     return {
       profileVerification: verificationResult,
-      startPageNavigation: startPageNavigationResult
+      startPageNavigation: startPageNavigationResult,
+      currentUser: currentUserResult
     };
   } catch (error) {
     logger.error(
