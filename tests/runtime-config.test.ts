@@ -1,0 +1,111 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  ConfigurationError,
+  loadRuntimeConfig
+} from "../src/config/runtime-config.js";
+
+test("loadRuntimeConfig parses the complete MVP environment", () => {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "xhs-profile-"));
+
+  try {
+    const runtimeConfig = loadRuntimeConfig({
+      XHS_USER_DATA_DIR: userDataDir,
+      XHS_PROFILE_NAME: "automation-profile",
+      XHS_HEADLESS: "true",
+      XHS_BROWSER_CHANNEL: "bundled",
+      XHS_BROWSER_FLAGS: "[\"--disable-blink-features=AutomationControlled\"]",
+      XHS_LOG_LEVEL: "debug",
+      XHS_KEEP_BROWSER_ALIVE: "yes"
+    });
+
+    assert.equal(runtimeConfig.profile.userDataDir, userDataDir);
+    assert.equal(runtimeConfig.profile.profileName, "automation-profile");
+    assert.equal(runtimeConfig.browser.headless, true);
+    assert.equal(runtimeConfig.browser.channel, "bundled");
+    assert.deepEqual(runtimeConfig.browser.flags, [
+      "--disable-blink-features=AutomationControlled"
+    ]);
+    assert.equal(runtimeConfig.logging.level, "debug");
+    assert.equal(runtimeConfig.runtime.keepBrowserAlive, true);
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test("loadRuntimeConfig applies safe defaults", () => {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "xhs-profile-"));
+
+  try {
+    const runtimeConfig = loadRuntimeConfig({
+      XHS_USER_DATA_DIR: userDataDir,
+      XHS_PROFILE_NAME: "automation-profile"
+    });
+
+    assert.equal(runtimeConfig.browser.headless, false);
+    assert.equal(runtimeConfig.browser.channel, "chrome");
+    assert.deepEqual(runtimeConfig.browser.flags, []);
+    assert.equal(runtimeConfig.logging.level, "info");
+    assert.equal(runtimeConfig.runtime.keepBrowserAlive, false);
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test("loadRuntimeConfig parses comma-separated browser flags", () => {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "xhs-profile-"));
+
+  try {
+    const runtimeConfig = loadRuntimeConfig({
+      XHS_USER_DATA_DIR: userDataDir,
+      XHS_PROFILE_NAME: "automation-profile",
+      XHS_BROWSER_FLAGS: "--disable-gpu, --no-sandbox"
+    });
+
+    assert.deepEqual(runtimeConfig.browser.flags, [
+      "--disable-gpu",
+      "--no-sandbox"
+    ]);
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test("loadRuntimeConfig rejects missing required values", () => {
+  assert.throws(
+    () => loadRuntimeConfig({ XHS_PROFILE_NAME: "automation-profile" }),
+    ConfigurationError
+  );
+});
+
+test("loadRuntimeConfig rejects relative profile paths", () => {
+  assert.throws(
+    () =>
+      loadRuntimeConfig({
+        XHS_USER_DATA_DIR: "relative/path",
+        XHS_PROFILE_NAME: "automation-profile"
+      }),
+    ConfigurationError
+  );
+});
+
+test("loadRuntimeConfig rejects invalid boolean values", () => {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "xhs-profile-"));
+
+  try {
+    assert.throws(
+      () =>
+        loadRuntimeConfig({
+          XHS_USER_DATA_DIR: userDataDir,
+          XHS_PROFILE_NAME: "automation-profile",
+          XHS_HEADLESS: "sometimes"
+        }),
+      ConfigurationError
+    );
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
+});

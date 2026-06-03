@@ -102,6 +102,7 @@ Input:
 - `user_data_dir`
 - `profile_name`
 - `headless`
+- `browser_channel`
 - `browser_flags`
 - `log_level`
 - optional future runtime flags
@@ -157,7 +158,7 @@ Purpose:
 
 - create and close Playwright persistent browser context
 - load the configured Chrome user data directory
-- apply browser launch options and flags
+- apply browser channel, launch options, and flags
 
 Input:
 
@@ -514,6 +515,8 @@ Strategy:
    and browser failures need clear operational visibility.
 9. Prefer TypeScript for explicit contracts and local understandability.
 10. Use pnpm only and keep the project workspace-compatible from the start.
+11. Default to the branded Chrome channel for Chrome profile reuse. Use the
+    `bundled` channel only for Playwright-managed Chromium profiles.
 
 ## Current Phase Acceptance Criteria
 
@@ -534,4 +537,3 @@ Strategy:
 - UI
 - scraping task implementations beyond profile verification
 - plugin system
-

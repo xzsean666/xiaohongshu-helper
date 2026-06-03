@@ -86,10 +86,11 @@ Minimum configuration:
 | --- | --- | --- |
 | `XHS_USER_DATA_DIR` | Yes | Chrome user data directory used by Playwright persistent context |
 | `XHS_PROFILE_NAME` | Yes | Human-readable profile name printed in logs |
-| `XHS_HEADLESS` | No | Browser headless mode, default planned as `false` for profile verification |
-| `XHS_BROWSER_FLAGS` | No | JSON or delimited list of browser launch flags |
-| `XHS_LOG_LEVEL` | No | Structured log level |
-| `XHS_KEEP_BROWSER_ALIVE` | No | Whether to keep browser open for manual inspection |
+| `XHS_HEADLESS` | No | Browser headless mode, defaults to `false` |
+| `XHS_BROWSER_CHANNEL` | No | Browser channel, defaults to `chrome`; use `bundled` for Playwright Chromium |
+| `XHS_BROWSER_FLAGS` | No | JSON string array or comma-separated browser launch flags |
+| `XHS_LOG_LEVEL` | No | Structured log level, defaults to `info` |
+| `XHS_KEEP_BROWSER_ALIVE` | No | Whether to keep browser open for manual inspection, defaults to `false` |
 
 Future configuration:
 
@@ -108,6 +109,7 @@ Configuration rules:
 - invalid required configuration is non-recoverable
 - modules receive a validated configuration object instead of reading
   environment variables directly
+- `XHS_BROWSER_FLAGS` should use JSON when a flag value contains commas
 
 ## Module Contracts
 
@@ -146,6 +148,7 @@ Input:
 
 - profile path
 - headless setting
+- browser channel
 - browser flags
 
 Output:
@@ -246,6 +249,7 @@ RuntimeConfig
   profile.userDataDir
   profile.profileName
   browser.headless
+  browser.channel
   browser.flags
   runtime.keepBrowserAlive
   logging.level
@@ -367,4 +371,3 @@ Phase 5:
 
 - plugin system
 - distributed runtime
-

@@ -1,12 +1,10 @@
 # Build And Usage Guide
 
-## Current Step
+## Current Status
 
-Step 2: Documentation.
+Step 4 MVP implementation is complete.
 
-This guide describes how the project should be built and run once implementation
-is approved. The repository currently contains documentation only and no
-application code.
+This guide describes how to install, check, test, and run the current MVP.
 
 ## Prerequisites
 
@@ -14,8 +12,8 @@ Required:
 
 - Node.js LTS
 - pnpm
+- Chrome installed locally when using the default `XHS_BROWSER_CHANNEL=chrome`
 - Chrome or Chromium-compatible browser profile prepared by the user
-- Playwright browser dependencies after implementation
 
 The project must use pnpm only. Do not use npm or yarn for install, run, or
 workspace commands.
@@ -26,23 +24,32 @@ Current state:
 
 - architecture documentation exists
 - system specification exists
-- implementation has not started
-- no `package.json` is expected until Step 4 is explicitly approved
+- pnpm TypeScript project exists
+- MVP runtime implementation exists
+- configuration tests exist
 
-## Planned Installation Flow
+## Installation
 
-After Step 4 implementation is approved, the expected setup flow is:
+Install dependencies:
 
 ```text
 pnpm install
-pnpm exec playwright install chromium
 ```
 
-If the implementation uses the branded Chrome channel instead of bundled
-Chromium, browser installation requirements may differ. The selected browser
-channel must be documented before implementation.
+The default browser channel is branded Chrome:
 
-## Planned Environment Variables
+```text
+XHS_BROWSER_CHANNEL=chrome
+```
+
+If you want to use Playwright bundled Chromium instead:
+
+```text
+pnpm exec playwright install chromium
+XHS_BROWSER_CHANNEL=bundled
+```
+
+## Environment Variables
 
 Minimum environment:
 
@@ -50,9 +57,21 @@ Minimum environment:
 XHS_USER_DATA_DIR=/absolute/path/to/chrome/user-data-dir
 XHS_PROFILE_NAME=profile-name
 XHS_HEADLESS=false
+XHS_BROWSER_CHANNEL=chrome
 XHS_LOG_LEVEL=info
 XHS_KEEP_BROWSER_ALIVE=true
+XHS_BROWSER_FLAGS='["--disable-blink-features=AutomationControlled"]'
 ```
+
+Defaults:
+
+| Name | Default |
+| --- | --- |
+| `XHS_HEADLESS` | `false` |
+| `XHS_BROWSER_CHANNEL` | `chrome` |
+| `XHS_BROWSER_FLAGS` | empty list |
+| `XHS_LOG_LEVEL` | `info` |
+| `XHS_KEEP_BROWSER_ALIVE` | `false` |
 
 Notes:
 
@@ -64,24 +83,47 @@ Notes:
   automation profile directory.
 - Do not put secrets, cookies, or account credentials into environment
   variables unless a future security model explicitly supports them.
+- `XHS_BROWSER_FLAGS` accepts a JSON string array or a comma-separated list.
+  Prefer JSON for flags whose values may contain commas.
 
-## Planned Run Commands
+## Run Commands
 
-After Step 4 implementation, expected commands should include:
+Available commands:
 
 ```text
 pnpm run dev
+pnpm run build
 pnpm run start
 pnpm run check
+pnpm run test
 ```
 
-Planned meanings:
+Meanings:
 
 - `pnpm run dev`: run the framework in development mode
+- `pnpm run build`: compile TypeScript into `dist/`
 - `pnpm run start`: run the compiled framework
-- `pnpm run check`: run type checks and fast validation
+- `pnpm run check`: run TypeScript type checking without emit
+- `pnpm run test`: compile and run Node built-in tests
 
-Exact commands must be updated when implementation files are created.
+Example using `.env`:
+
+```text
+cp .env.example .env
+set -a
+source .env
+set +a
+pnpm run dev
+```
+
+Example using inline environment variables:
+
+```text
+XHS_USER_DATA_DIR=/absolute/path/to/chrome/user-data-dir \
+XHS_PROFILE_NAME=automation-profile \
+XHS_KEEP_BROWSER_ALIVE=true \
+pnpm run dev
+```
 
 ## Profile Preparation
 
@@ -103,7 +145,7 @@ Framework responsibilities:
 
 ## Expected Phase 1 Verification
 
-After implementation, a successful run should show structured logs for:
+A successful run should show structured logs for:
 
 - configuration loaded
 - browser context creation started
@@ -135,7 +177,7 @@ Browser exits immediately:
 
 Missing Playwright browser:
 
-- install browser binaries with pnpm-compatible commands after implementation
+- install browser binaries with pnpm-compatible commands
 - do not mix npm or yarn commands
 
 ## Documentation Maintenance

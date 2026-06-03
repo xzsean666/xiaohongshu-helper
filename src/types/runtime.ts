@@ -1,0 +1,47 @@
+export type LogLevel =
+  | "trace"
+  | "debug"
+  | "info"
+  | "warn"
+  | "error"
+  | "fatal"
+  | "silent";
+
+export type BrowserChannel =
+  | "bundled"
+  | "chromium"
+  | "chrome"
+  | "chrome-beta"
+  | "chrome-dev"
+  | "chrome-canary"
+  | "msedge"
+  | "msedge-beta"
+  | "msedge-dev"
+  | "msedge-canary";
+
+export interface ProfileConfig {
+  readonly userDataDir: string;
+  readonly profileName: string;
+}
+
+export interface BrowserRuntimeConfig {
+  readonly headless: boolean;
+  readonly channel: BrowserChannel;
+  readonly flags: readonly string[];
+}
+
+export interface RuntimeBehaviorConfig {
+  readonly keepBrowserAlive: boolean;
+}
+
+export interface LoggingConfig {
+  readonly level: LogLevel;
+}
+
+export interface RuntimeConfig {
+  readonly profile: ProfileConfig;
+  readonly browser: BrowserRuntimeConfig;
+  readonly runtime: RuntimeBehaviorConfig;
+  readonly logging: LoggingConfig;
+}
+

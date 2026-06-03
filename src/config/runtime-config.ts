@@ -1,0 +1,231 @@
+import { statSync } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import type {
+  BrowserChannel,
+  LogLevel,
+  RuntimeConfig
+} from "../types/runtime.js";
+
+const logLevels = [
+  "trace",
+  "debug",
+  "info",
+  "warn",
+  "error",
+  "fatal",
+  "silent"
+] as const satisfies readonly LogLevel[];
+
+const browserChannels = [
+  "bundled",
+  "chromium",
+  "chrome",
+  "chrome-beta",
+  "chrome-dev",
+  "chrome-canary",
+  "msedge",
+  "msedge-beta",
+  "msedge-dev",
+  "msedge-canary"
+] as const satisfies readonly BrowserChannel[];
+
+const runtimeEnvironmentSchema = z.object({
+  XHS_USER_DATA_DIR: z.string().trim().min(1),
+  XHS_PROFILE_NAME: z.string().trim().min(1),
+  XHS_HEADLESS: z.string().optional(),
+  XHS_BROWSER_CHANNEL: z.string().optional(),
+  XHS_BROWSER_FLAGS: z.string().optional(),
+  XHS_LOG_LEVEL: z.string().optional(),
+  XHS_KEEP_BROWSER_ALIVE: z.string().optional()
+});
+
+export class ConfigurationError extends Error {
+  readonly details: readonly string[];
+
+  constructor(message: string, details: readonly string[] = []) {
+    super(message);
+    this.name = "ConfigurationError";
+    this.details = details;
+  }
+}
+
+export function loadRuntimeConfig(
+  environmentVariables: NodeJS.ProcessEnv
+): RuntimeConfig {
+  const parsedEnvironment =
+    runtimeEnvironmentSchema.safeParse(environmentVariables);
+
+  if (!parsedEnvironment.success) {
+    throw new ConfigurationError(
+      "Runtime configuration is invalid.",
+      parsedEnvironment.error.issues.map((issue) => {
+        const variableName = issue.path.join(".") || "environment";
+        return `${variableName}: ${issue.message}`;
+      })
+    );
+  }
+
+  const userDataDir = validateUserDataDir(
+    parsedEnvironment.data.XHS_USER_DATA_DIR
+  );
+
+  return {
+    profile: {
+      userDataDir,
+      profileName: parsedEnvironment.data.XHS_PROFILE_NAME
+    },
+    browser: {
+      headless: parseBoolean(
+        parsedEnvironment.data.XHS_HEADLESS,
+        false,
+        "XHS_HEADLESS"
+      ),
+      channel: parseBrowserChannel(parsedEnvironment.data.XHS_BROWSER_CHANNEL),
+      flags: parseBrowserFlags(parsedEnvironment.data.XHS_BROWSER_FLAGS)
+    },
+    runtime: {
+      keepBrowserAlive: parseBoolean(
+        parsedEnvironment.data.XHS_KEEP_BROWSER_ALIVE,
+        false,
+        "XHS_KEEP_BROWSER_ALIVE"
+      )
+    },
+    logging: {
+      level: parseLogLevel(parsedEnvironment.data.XHS_LOG_LEVEL)
+    }
+  };
+}
+
+function validateUserDataDir(userDataDir: string): string {
+  if (!path.isAbsolute(userDataDir)) {
+    throw new ConfigurationError("XHS_USER_DATA_DIR must be an absolute path.", [
+      `Received: ${userDataDir}`
+    ]);
+  }
+
+  let directoryStats;
+
+  try {
+    directoryStats = statSync(userDataDir);
+  } catch {
+    throw new ConfigurationError("XHS_USER_DATA_DIR does not exist.", [
+      `Received: ${userDataDir}`
+    ]);
+  }
+
+  if (!directoryStats.isDirectory()) {
+    throw new ConfigurationError("XHS_USER_DATA_DIR must be a directory.", [
+      `Received: ${userDataDir}`
+    ]);
+  }
+
+  return userDataDir;
+}
+
+function parseBoolean(
+  value: string | undefined,
+  defaultValue: boolean,
+  variableName: string
+): boolean {
+  if (value === undefined || value.trim() === "") {
+    return defaultValue;
+  }
+
+  const normalizedValue = value.trim().toLowerCase();
+
+  if (["true", "1", "yes", "y"].includes(normalizedValue)) {
+    return true;
+  }
+
+  if (["false", "0", "no", "n"].includes(normalizedValue)) {
+    return false;
+  }
+
+  throw new ConfigurationError(`${variableName} must be a boolean value.`, [
+    `Received: ${value}`
+  ]);
+}
+
+function parseLogLevel(value: string | undefined): LogLevel {
+  if (value === undefined || value.trim() === "") {
+    return "info";
+  }
+
+  const normalizedValue = value.trim().toLowerCase();
+
+  if (isLogLevel(normalizedValue)) {
+    return normalizedValue;
+  }
+
+  throw new ConfigurationError("XHS_LOG_LEVEL is not supported.", [
+    `Received: ${value}`,
+    `Allowed: ${logLevels.join(", ")}`
+  ]);
+}
+
+function parseBrowserChannel(value: string | undefined): BrowserChannel {
+  if (value === undefined || value.trim() === "") {
+    return "chrome";
+  }
+
+  const normalizedValue = value.trim().toLowerCase();
+
+  if (isBrowserChannel(normalizedValue)) {
+    return normalizedValue;
+  }
+
+  throw new ConfigurationError("XHS_BROWSER_CHANNEL is not supported.", [
+    `Received: ${value}`,
+    `Allowed: ${browserChannels.join(", ")}`
+  ]);
+}
+
+function parseBrowserFlags(value: string | undefined): readonly string[] {
+  if (value === undefined || value.trim() === "") {
+    return [];
+  }
+
+  const trimmedValue = value.trim();
+
+  if (trimmedValue.startsWith("[")) {
+    return parseJsonBrowserFlags(trimmedValue);
+  }
+
+  return trimmedValue
+    .split(",")
+    .map((flag) => flag.trim())
+    .filter((flag) => flag.length > 0);
+}
+
+function parseJsonBrowserFlags(value: string): readonly string[] {
+  let parsedValue: unknown;
+
+  try {
+    parsedValue = JSON.parse(value);
+  } catch {
+    throw new ConfigurationError(
+      "XHS_BROWSER_FLAGS must be valid JSON or a comma-separated list.",
+      [`Received: ${value}`]
+    );
+  }
+
+  if (
+    !Array.isArray(parsedValue) ||
+    !parsedValue.every((flag) => typeof flag === "string")
+  ) {
+    throw new ConfigurationError("XHS_BROWSER_FLAGS JSON must be a string array.");
+  }
+
+  return parsedValue
+    .map((flag) => flag.trim())
+    .filter((flag) => flag.length > 0);
+}
+
+function isLogLevel(value: string): value is LogLevel {
+  return logLevels.includes(value as LogLevel);
+}
+
+function isBrowserChannel(value: string): value is BrowserChannel {
+  return browserChannels.includes(value as BrowserChannel);
+}

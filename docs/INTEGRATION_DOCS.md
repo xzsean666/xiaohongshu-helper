@@ -26,6 +26,7 @@ Last checked: 2026-06-03.
 | pnpm workspace docs | https://pnpm.io/workspaces |
 | TypeScript docs | https://www.typescriptlang.org/docs/ |
 | TypeScript handbook | https://www.typescriptlang.org/docs/handbook/intro.html |
+| tsx docs | https://tsx.is/ |
 | Zod docs | https://zod.dev/ |
 | Zod GitHub repository | https://github.com/colinhacks/zod |
 | Pino docs | https://getpino.io/ |
@@ -80,4 +81,3 @@ When updating this file:
 4. Remove stale unofficial mirrors if official docs are available.
 5. Do not add implementation notes that belong in `docs/SPEC.md` or
    `docs/BUILD.md`.
-
