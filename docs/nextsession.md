@@ -116,6 +116,9 @@ Docs:
 - `docs/INTEGRATION_DOCS.md`: official docs URLs for Node.js, Playwright, pnpm,
   TypeScript, tsx, Zod, Pino, Chrome remote debugging policy, and Xiaohongshu
   target
+- `docs/PLAYWRIGHT_MANUAL_LOGIN_BACKGROUND_RUNTIME.md`: reusable design pattern
+  for isolated Playwright profiles, headed manual login fallback, and headless
+  background runs
 - `docs/nextsession.md`: this handoff file
 
 Implementation:
