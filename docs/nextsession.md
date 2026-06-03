@@ -19,6 +19,9 @@ Completed:
   profile
 - interactive login fallback design: headless missing-user detection can open a
   headed login window, then restart headless using the same isolated profile
+- keyword recent search script: accepts one or more keywords, opens
+  Xiaohongshu search pages, collects note cards, sorts by parsed publish date,
+  and prints recent related results
 
 Not implemented by design:
 
@@ -44,6 +47,10 @@ Latest local validation:
 - nickname: `小红薯6A20A326`
 - Xiaohongshu ID: `49314351135`
 - user ID: `6a1f883a0000000002000001`
+- latest keyword search validation:
+  `pnpm run search -- 咖啡 --days=30 --limit=5 --scrolls=1`
+- search validation result: collected 21 visible cards and printed 3 notes
+  within the last 30 days
 
 ## Architecture Summary
 
@@ -136,10 +143,14 @@ Implementation:
 - `src/actions/open-start-page-action.ts`: open the configured start URL
 - `src/actions/print-current-user-action.ts`: open the current user profile and
   print visible account metadata
+- `src/actions/search-recent-notes-action.ts`: collect Xiaohongshu search note
+  cards for a keyword and normalize title, author, time, likes, ID, and URL
 - `src/runtime/runtime.ts`: boot, run, keep-alive, shutdown lifecycle
+- `src/scripts/search-recent-notes.ts`: CLI entry point for keyword search
 - `src/main.ts`: process entry point
 - `src/types/start-page-navigation.ts`: start page navigation result contract
 - `src/types/current-user.ts`: current user result contract
+- `src/types/search-recent-notes.ts`: search result contracts
 - `src/types/runtime-result.ts`: runtime result contract
 - `tests/runtime-config.test.ts`: configuration validation tests
 
@@ -173,7 +184,7 @@ Immediate validation with the isolated automation profile:
 
 Next feature phase candidates:
 
-1. Add a search action.
+1. Harden search result extraction selectors as Xiaohongshu UI changes.
 2. Add action input schemas.
 3. Add raw result contracts.
 4. Add transform contracts.
@@ -244,6 +255,10 @@ Implementation choices made:
 - `XHS_BROWSER_FLAGS` accepts JSON string arrays or comma-separated lists
 - `XHS_IGNORE_DEFAULT_ARGS` accepts JSON string arrays or comma-separated lists
 - `XHS_START_URL` defaults to `https://www.xiaohongshu.com/`
+- `pnpm run search -- <keywords...>` loads `.env` automatically, searches each
+  keyword, and prints recent results sorted by parsed publish date
+- `XHS_SEARCH_RECENT_DAYS`, `XHS_SEARCH_LIMIT`, `XHS_SEARCH_SCROLLS`, and
+  `XHS_SEARCH_LOG_LEVEL` configure the search CLI
 - keep-alive waits for Enter in an interactive terminal; `SIGINT` and `SIGTERM`
   are still handled as fallbacks
 - tests use Node built-in test runner after TypeScript compilation

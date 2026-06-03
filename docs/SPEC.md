@@ -105,6 +105,15 @@ Minimum configuration:
 | `XHS_KEEP_BROWSER_ALIVE` | No | Whether to keep browser open for manual inspection, defaults to `false` |
 | `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER` | No | Whether to open a headed login window after a headless missing-user result, defaults to `false` |
 
+Search CLI configuration:
+
+| Name | Required | Description |
+| --- | --- | --- |
+| `XHS_SEARCH_RECENT_DAYS` | No | Search CLI recent-day filter, defaults to `30`; `0` disables date filtering |
+| `XHS_SEARCH_LIMIT` | No | Search CLI maximum printed results per keyword, defaults to `10` |
+| `XHS_SEARCH_SCROLLS` | No | Search CLI page scroll count per keyword, defaults to `2` |
+| `XHS_SEARCH_LOG_LEVEL` | No | Search CLI structured log level, defaults to `warn` |
+
 Future configuration:
 
 | Name | Phase | Description |
@@ -137,6 +146,8 @@ Configuration rules:
 - `XHS_START_URL` must use `http` or `https`
 - `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER=true` is only supported in `launch`
   mode; it must not attempt to log in inside a headless browser
+- search CLI configuration is loaded by `src/scripts/search-recent-notes.ts`
+  and must not change the MVP runtime behavior
 
 ## Module Contracts
 
@@ -256,6 +267,33 @@ Expected behavior:
 - opens the visible profile page
 - logs nickname, Xiaohongshu ID, user ID, description, and profile URL
 - does not inspect cookies, tokens, local storage, or account secrets
+
+### Search Recent Notes Action
+
+Input:
+
+- page session
+- keyword
+- scroll count
+
+Output:
+
+- keyword
+- search URL
+- collected card count
+- normalized note list sorted by parsed publish date
+
+Expected behavior:
+
+- opens Xiaohongshu note search for the keyword
+- collects visible `section.note-item` cards
+- extracts title, author, visible publish time, like count, note ID, and URL
+- deduplicates notes by note ID or URL
+- parses common Xiaohongshu time formats such as `3天前`, `05-27`, and
+  `2025-12-04`
+- does not inspect cookies, tokens, local storage, or account secrets
+- treats site selector changes as recoverable maintenance work, not a reason to
+  scatter scraping logic across modules
 
 ### Transform
 

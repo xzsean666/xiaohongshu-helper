@@ -1,0 +1,423 @@
+import { createInterface } from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
+import {
+  closeBrowserSession,
+  createBrowserSession,
+  type BrowserSession
+} from "../browser/persistent-context.js";
+import { loadLocalEnvFile } from "../config/local-env-file.js";
+import { loadRuntimeConfig } from "../config/runtime-config.js";
+import {
+  closePageSession,
+  createPageSession,
+  type PageSession
+} from "../context/page-session.js";
+import { searchRecentNotesAction } from "../actions/search-recent-notes-action.js";
+import { createLogger, serializeError } from "../monitoring/logger.js";
+import type { LogLevel } from "../types/runtime.js";
+import type {
+  SearchRecentNote,
+  SearchRecentNotesResult
+} from "../types/search-recent-notes.js";
+
+interface SearchCliOptions {
+  readonly keywords: readonly string[];
+  readonly recentDays: number;
+  readonly limitPerKeyword: number;
+  readonly scrollCount: number;
+  readonly json: boolean;
+  readonly headed: boolean;
+  readonly help: boolean;
+}
+
+interface PrintableKeywordResult {
+  readonly keyword: string;
+  readonly searchUrl: string;
+  readonly collectedCount: number;
+  readonly matchedNotes: readonly SearchRecentNote[];
+  readonly usedFallback: boolean;
+}
+
+async function main(): Promise<void> {
+  loadLocalEnvFile();
+
+  const cliOptions = await resolveCliOptions(process.argv.slice(2));
+
+  if (cliOptions.help) {
+    printHelp();
+    return;
+  }
+
+  if (cliOptions.keywords.length === 0) {
+    throw new Error("At least one keyword is required.");
+  }
+
+  const runtimeConfig = loadRuntimeConfig({
+    ...process.env,
+    XHS_HEADLESS: cliOptions.headed ? "false" : process.env.XHS_HEADLESS
+  });
+  const logger = createLogger({
+    level: parseSearchLogLevel(process.env.XHS_SEARCH_LOG_LEVEL)
+  });
+  let browserSession: BrowserSession | undefined;
+  let pageSession: PageSession | undefined;
+
+  try {
+    browserSession = await createBrowserSession(
+      runtimeConfig.profile,
+      runtimeConfig.browser,
+      logger
+    );
+    pageSession = await createPageSession(
+      browserSession.browserContext,
+      logger,
+      {
+        allowNewPage: runtimeConfig.browser.connectionMode !== "connect",
+        preferNewPage: false,
+        requiredExistingPageHostSuffix:
+          runtimeConfig.browser.connectionMode === "connect"
+            ? "xiaohongshu.com"
+            : undefined
+      }
+    );
+
+    const results: SearchRecentNotesResult[] = [];
+
+    for (const keyword of cliOptions.keywords) {
+      results.push(
+        await searchRecentNotesAction(
+          pageSession,
+          {
+            keyword,
+            scrollCount: cliOptions.scrollCount
+          },
+          logger
+        )
+      );
+    }
+
+    const printableResults = results.map((result) =>
+      buildPrintableKeywordResult(result, cliOptions)
+    );
+
+    if (cliOptions.json) {
+      console.log(JSON.stringify(printableResults, null, 2));
+      return;
+    }
+
+    printKeywordResults(printableResults, cliOptions);
+  } finally {
+    if (pageSession !== undefined) {
+      await closePageSession(pageSession, logger);
+    }
+
+    if (browserSession !== undefined) {
+      await closeBrowserSession(browserSession, logger);
+    }
+  }
+}
+
+async function resolveCliOptions(
+  rawArguments: readonly string[]
+): Promise<SearchCliOptions> {
+  const parsedOptions = parseCliOptions(rawArguments);
+
+  if (parsedOptions.help || parsedOptions.keywords.length > 0) {
+    return parsedOptions;
+  }
+
+  const promptedKeywords = await promptForKeywords();
+
+  return {
+    ...parsedOptions,
+    keywords: promptedKeywords
+  };
+}
+
+function parseCliOptions(rawArguments: readonly string[]): SearchCliOptions {
+  const keywords: string[] = [];
+  let recentDays = parseNumberOption(process.env.XHS_SEARCH_RECENT_DAYS, 30);
+  let limitPerKeyword = parseNumberOption(process.env.XHS_SEARCH_LIMIT, 10);
+  let scrollCount = parseNumberOption(process.env.XHS_SEARCH_SCROLLS, 2);
+  let json = false;
+  let headed = false;
+  let help = false;
+
+  for (let index = 0; index < rawArguments.length; index += 1) {
+    const argument = rawArguments[index] ?? "";
+
+    if (argument === "--") {
+      continue;
+    }
+
+    if (argument === "--help" || argument === "-h") {
+      help = true;
+      continue;
+    }
+
+    if (argument === "--json") {
+      json = true;
+      continue;
+    }
+
+    if (argument === "--headed") {
+      headed = true;
+      continue;
+    }
+
+    if (argument.startsWith("--days=")) {
+      recentDays = parseRequiredNumberOption(argument.slice("--days=".length), "--days");
+      continue;
+    }
+
+    if (argument === "--days") {
+      recentDays = parseRequiredNumberOption(rawArguments[index + 1], "--days");
+      index += 1;
+      continue;
+    }
+
+    if (argument.startsWith("--limit=")) {
+      limitPerKeyword = parseRequiredNumberOption(
+        argument.slice("--limit=".length),
+        "--limit"
+      );
+      continue;
+    }
+
+    if (argument === "--limit") {
+      limitPerKeyword = parseRequiredNumberOption(rawArguments[index + 1], "--limit");
+      index += 1;
+      continue;
+    }
+
+    if (argument.startsWith("--scrolls=")) {
+      scrollCount = parseRequiredNumberOption(
+        argument.slice("--scrolls=".length),
+        "--scrolls"
+      );
+      continue;
+    }
+
+    if (argument === "--scrolls") {
+      scrollCount = parseRequiredNumberOption(
+        rawArguments[index + 1],
+        "--scrolls"
+      );
+      index += 1;
+      continue;
+    }
+
+    keywords.push(...splitKeywordText(argument));
+  }
+
+  return {
+    keywords: dedupeKeywords(keywords),
+    recentDays,
+    limitPerKeyword,
+    scrollCount,
+    json,
+    headed,
+    help
+  };
+}
+
+function parseSearchLogLevel(value: string | undefined): LogLevel {
+  const allowedLevels: readonly LogLevel[] = [
+    "trace",
+    "debug",
+    "info",
+    "warn",
+    "error",
+    "fatal",
+    "silent"
+  ];
+
+  if (value !== undefined && allowedLevels.includes(value as LogLevel)) {
+    return value as LogLevel;
+  }
+
+  return "warn";
+}
+
+async function promptForKeywords(): Promise<readonly string[]> {
+  const readline = createInterface({ input, output });
+
+  try {
+    const answer = await readline.question(
+      "请输入关键词，多个关键词用空格、逗号或顿号分隔："
+    );
+    return dedupeKeywords(splitKeywordText(answer));
+  } finally {
+    readline.close();
+  }
+}
+
+function splitKeywordText(value: string): readonly string[] {
+  return value
+    .split(/[\s,，、]+/)
+    .map((keyword) => keyword.trim())
+    .filter((keyword) => keyword.length > 0);
+}
+
+function dedupeKeywords(keywords: readonly string[]): readonly string[] {
+  const seenKeywords = new Set<string>();
+  const dedupedKeywords: string[] = [];
+
+  for (const keyword of keywords) {
+    if (seenKeywords.has(keyword)) {
+      continue;
+    }
+
+    seenKeywords.add(keyword);
+    dedupedKeywords.push(keyword);
+  }
+
+  return dedupedKeywords;
+}
+
+function buildPrintableKeywordResult(
+  result: SearchRecentNotesResult,
+  cliOptions: SearchCliOptions
+): PrintableKeywordResult {
+  const filteredNotes =
+    cliOptions.recentDays === 0
+      ? result.notes
+      : result.notes.filter(
+          (note) =>
+            note.ageDays !== undefined && note.ageDays <= cliOptions.recentDays
+        );
+  const matchedNotes =
+    filteredNotes.length > 0 ? filteredNotes : result.notes.slice(0, cliOptions.limitPerKeyword);
+
+  return {
+    keyword: result.keyword,
+    searchUrl: result.searchUrl,
+    collectedCount: result.collectedCount,
+    matchedNotes: matchedNotes.slice(0, cliOptions.limitPerKeyword),
+    usedFallback: filteredNotes.length === 0 && result.notes.length > 0
+  };
+}
+
+function printKeywordResults(
+  results: readonly PrintableKeywordResult[],
+  cliOptions: SearchCliOptions
+): void {
+  console.log("小红书最近相关结果");
+  console.log(`生成时间：${formatDateTime(new Date())}`);
+  console.log(
+    `范围：${
+      cliOptions.recentDays === 0 ? "不过滤日期" : `最近 ${cliOptions.recentDays} 天`
+    }；每个关键词最多 ${cliOptions.limitPerKeyword} 条；滚动 ${cliOptions.scrollCount} 次`
+  );
+
+  for (const result of results) {
+    console.log("");
+    console.log(`## ${result.keyword}`);
+    console.log(`搜索页：${result.searchUrl}`);
+    console.log(`页面收集：${result.collectedCount} 条`);
+
+    if (result.usedFallback) {
+      console.log(
+        `未找到指定时间范围内的可解析结果，下面显示已收集结果中最近的 ${result.matchedNotes.length} 条。`
+      );
+    }
+
+    if (result.matchedNotes.length === 0) {
+      console.log("没有收集到结果。");
+      continue;
+    }
+
+    result.matchedNotes.forEach((note, index) => {
+      console.log("");
+      console.log(`${index + 1}. ${note.title}`);
+      console.log(`   作者：${note.author || "未知"}`);
+      console.log(
+        `   时间：${formatPublishedAt(note)}${
+          note.likeCountText === "" ? "" : ` | 点赞：${note.likeCountText}`
+        }`
+      );
+      console.log(`   链接：${note.url}`);
+    });
+  }
+}
+
+function formatPublishedAt(note: SearchRecentNote): string {
+  const dateText = note.publishedAt === "" ? "" : formatDate(new Date(note.publishedAt));
+  const ageText = note.ageDays === undefined ? "" : `，约 ${note.ageDays} 天前`;
+
+  if (dateText === "") {
+    return note.publishedAtText || "未知";
+  }
+
+  return `${note.publishedAtText}（${dateText}${ageText}）`;
+}
+
+function formatDate(date: Date): string {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")
+  ].join("-");
+}
+
+function formatDateTime(date: Date): string {
+  return `${formatDate(date)} ${[
+    String(date.getHours()).padStart(2, "0"),
+    String(date.getMinutes()).padStart(2, "0"),
+    String(date.getSeconds()).padStart(2, "0")
+  ].join(":")}`;
+}
+
+function parseNumberOption(
+  value: string | undefined,
+  defaultValue: number
+): number {
+  if (value === undefined || value.trim() === "") {
+    return defaultValue;
+  }
+
+  return parseRequiredNumberOption(value, "environment option");
+}
+
+function parseRequiredNumberOption(
+  value: string | undefined,
+  optionName: string
+): number {
+  if (value === undefined || value.trim() === "") {
+    throw new Error(`${optionName} requires a number.`);
+  }
+
+  const parsedValue = Number(value);
+
+  if (!Number.isInteger(parsedValue) || parsedValue < 0) {
+    throw new Error(`${optionName} must be a non-negative integer.`);
+  }
+
+  return parsedValue;
+}
+
+function printHelp(): void {
+  console.log(`Usage:
+  pnpm run search -- <关键词...>
+  pnpm run search
+
+Examples:
+  pnpm run search -- 咖啡 成都
+  pnpm run search -- "咖啡,露营,上海" --days=14 --limit=8
+  pnpm run search -- 咖啡 --headed
+
+Options:
+  --days <number>      只显示最近 N 天；0 表示不过滤日期，默认 30
+  --limit <number>     每个关键词最多输出 N 条，默认 10
+  --scrolls <number>   每个关键词搜索页向下滚动次数，默认 2
+  --headed             可见浏览器调试运行，覆盖 XHS_HEADLESS=false
+  --json               输出 JSON
+  --help               显示帮助
+`);
+}
+
+main().catch((error: unknown) => {
+  console.error("Search script failed.");
+  console.error(serializeError(error));
+  process.exitCode = 1;
+});

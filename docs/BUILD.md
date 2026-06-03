@@ -74,6 +74,10 @@ XHS_KEEP_BROWSER_ALIVE=false
 XHS_INTERACTIVE_LOGIN_ON_MISSING_USER=true
 XHS_BROWSER_FLAGS='["--no-first-run","--no-default-browser-check"]'
 XHS_IGNORE_DEFAULT_ARGS='[]'
+XHS_SEARCH_RECENT_DAYS=30
+XHS_SEARCH_LIMIT=10
+XHS_SEARCH_SCROLLS=2
+XHS_SEARCH_LOG_LEVEL=warn
 ```
 
 Defaults:
@@ -97,6 +101,10 @@ Defaults:
 | `XHS_LOG_LEVEL` | `info` |
 | `XHS_KEEP_BROWSER_ALIVE` | `false` |
 | `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER` | `false` |
+| `XHS_SEARCH_RECENT_DAYS` | `30` |
+| `XHS_SEARCH_LIMIT` | `10` |
+| `XHS_SEARCH_SCROLLS` | `2` |
+| `XHS_SEARCH_LOG_LEVEL` | `warn` |
 
 Notes:
 
@@ -138,6 +146,9 @@ Notes:
   target site.
 - When `XHS_KEEP_BROWSER_ALIVE=true`, press Enter in the terminal to close the
   browser cleanly after inspection.
+- `XHS_SEARCH_RECENT_DAYS`, `XHS_SEARCH_LIMIT`, `XHS_SEARCH_SCROLLS`, and
+  `XHS_SEARCH_LOG_LEVEL` are used by `pnpm run search`. They do not affect the
+  MVP runtime.
 
 ## Run Commands
 
@@ -145,6 +156,7 @@ Available commands:
 
 ```text
 pnpm run dev
+pnpm run search
 pnpm run build
 pnpm run start
 pnpm run check
@@ -154,6 +166,7 @@ pnpm run test
 Meanings:
 
 - `pnpm run dev`: run the framework in development mode
+- `pnpm run search`: search recent Xiaohongshu notes for one or more keywords
 - `pnpm run build`: compile TypeScript into `dist/`
 - `pnpm run start`: run the compiled framework
 - `pnpm run check`: run TypeScript type checking without emit
@@ -168,6 +181,29 @@ source .env
 set +a
 pnpm run dev
 ```
+
+Keyword search examples:
+
+```text
+pnpm run search -- 咖啡 成都
+pnpm run search -- "咖啡,露营,上海" --days=14 --limit=8
+pnpm run search -- 咖啡 --scrolls=4
+pnpm run search -- 咖啡 --headed
+pnpm run search -- 咖啡 --json
+```
+
+Search behavior:
+
+- if no keyword is passed, the script prompts for keywords in the terminal
+- keywords can be separated by spaces, commas, Chinese commas, or Chinese
+  enumeration commas
+- `--days=30` keeps only notes with parsed publish dates from the last 30 days
+- `--days=0` disables date filtering
+- `--limit=10` limits output per keyword
+- `--scrolls=2` controls how many times each search page scrolls before
+  extraction
+- `--headed` runs with a visible browser for debugging
+- results are sorted by parsed publish date descending after collection
 
 Example using inline environment variables with the isolated automation
 profile:
