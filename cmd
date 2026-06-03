@@ -1,0 +1,1 @@
+pnpm run search -- 咖啡 成都

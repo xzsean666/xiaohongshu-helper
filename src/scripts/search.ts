@@ -37,6 +37,9 @@ interface PrintableKeywordResult {
   readonly keyword: string;
   readonly searchUrl: string;
   readonly collectedCount: number;
+  readonly normalizedCount: number;
+  readonly inRangeCount: number;
+  readonly unknownDateCount: number;
   readonly matchedItems: readonly SearchItem[];
   readonly usedFallback: boolean;
 }
@@ -314,6 +317,9 @@ function buildPrintableKeywordResult(
   result: SearchResult,
   cliOptions: SearchCliOptions
 ): PrintableKeywordResult {
+  const unknownDateCount = result.items.filter(
+    (item) => item.ageDays === undefined
+  ).length;
   const filteredItems =
     cliOptions.recentDays === 0
       ? result.items
@@ -329,6 +335,9 @@ function buildPrintableKeywordResult(
     keyword: result.keyword,
     searchUrl: result.searchUrl,
     collectedCount: result.collectedCount,
+    normalizedCount: result.items.length,
+    inRangeCount: filteredItems.length,
+    unknownDateCount,
     matchedItems: matchedItems.slice(0, cliOptions.limitPerKeyword),
     usedFallback: filteredItems.length === 0 && result.items.length > 0
   };
@@ -350,7 +359,15 @@ function printKeywordResults(
     console.log("");
     console.log(`## ${result.keyword}`);
     console.log(`搜索页：${result.searchUrl}`);
-    console.log(`页面收集：${result.collectedCount} 条`);
+    console.log(
+      `页面收集：${result.collectedCount} 条；有效去重：${result.normalizedCount} 条；符合范围：${result.inRangeCount} 条；输出：${result.matchedItems.length} 条`
+    );
+
+    if (cliOptions.recentDays !== 0 && result.unknownDateCount > 0) {
+      console.log(
+        `其中 ${result.unknownDateCount} 条发布时间缺失或无法解析，未计入最近 ${cliOptions.recentDays} 天。`
+      );
+    }
 
     if (result.usedFallback) {
       console.log(
