@@ -13,6 +13,7 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
 
   try {
     const runtimeConfig = loadRuntimeConfig({
+      XHS_SITE: "xiaohongshu",
       XHS_USER_DATA_DIR: userDataDir,
       XHS_PROFILE_NAME: "automation-profile",
       XHS_BROWSER_MODE: "connect",
@@ -35,6 +36,7 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
       XHS_INTERACTIVE_LOGIN_ON_MISSING_USER: "true"
     });
 
+    assert.equal(runtimeConfig.site.siteKey, "xiaohongshu");
     assert.equal(runtimeConfig.profile.userDataDir, userDataDir);
     assert.equal(runtimeConfig.profile.profileName, "automation-profile");
     assert.equal(runtimeConfig.browser.connectionMode, "connect");
@@ -79,6 +81,7 @@ test("loadRuntimeConfig applies safe defaults", () => {
     });
 
     assert.equal(runtimeConfig.browser.headless, false);
+    assert.equal(runtimeConfig.site.siteKey, "xiaohongshu");
     assert.equal(runtimeConfig.browser.connectionMode, "launch");
     assert.equal(runtimeConfig.browser.cdpUrl, undefined);
     assert.equal(runtimeConfig.browser.channel, "chrome");
@@ -102,6 +105,31 @@ test("loadRuntimeConfig applies safe defaults", () => {
     assert.equal(runtimeConfig.runtime.interactiveLoginOnMissingUser, false);
   } finally {
     rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test("loadRuntimeConfig prefers generic environment names over compatibility aliases", () => {
+  const genericUserDataDir = mkdtempSync(path.join(tmpdir(), "app-profile-"));
+  const legacyUserDataDir = mkdtempSync(path.join(tmpdir(), "xhs-profile-"));
+
+  try {
+    const runtimeConfig = loadRuntimeConfig({
+      APP_SITE: "xiaohongshu",
+      APP_USER_DATA_DIR: genericUserDataDir,
+      APP_PROFILE_NAME: "generic-profile",
+      APP_HEADLESS: "true",
+      XHS_USER_DATA_DIR: legacyUserDataDir,
+      XHS_PROFILE_NAME: "legacy-profile",
+      XHS_HEADLESS: "false"
+    });
+
+    assert.equal(runtimeConfig.site.siteKey, "xiaohongshu");
+    assert.equal(runtimeConfig.profile.userDataDir, genericUserDataDir);
+    assert.equal(runtimeConfig.profile.profileName, "generic-profile");
+    assert.equal(runtimeConfig.browser.headless, true);
+  } finally {
+    rmSync(genericUserDataDir, { recursive: true, force: true });
+    rmSync(legacyUserDataDir, { recursive: true, force: true });
   }
 });
 
@@ -208,6 +236,24 @@ test("loadRuntimeConfig rejects invalid viewport values", () => {
           XHS_VIEWPORT_WIDTH: "wide"
         }),
       ConfigurationError
+    );
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test("loadRuntimeConfig reports invalid ignore-default-args JSON with the right option name", () => {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "app-profile-"));
+
+  try {
+    assert.throws(
+      () =>
+        loadRuntimeConfig({
+          APP_USER_DATA_DIR: userDataDir,
+          APP_PROFILE_NAME: "automation-profile",
+          APP_IGNORE_DEFAULT_ARGS: "[not-json"
+        }),
+      /APP_IGNORE_DEFAULT_ARGS/
     );
   } finally {
     rmSync(userDataDir, { recursive: true, force: true });

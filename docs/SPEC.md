@@ -9,13 +9,13 @@ contains no implementation code.
 
 ## Purpose
 
-Xiaohongshu Helper is a Node.js and Playwright framework for browser-based data
-collection tasks. The framework is designed to reuse a real Chrome profile,
-execute browser automation tasks through a unified lifecycle, and remain easy
-for AI agents to understand and extend across sessions.
+Xiaohongshu Helper is a Node.js and Playwright framework for browser-based
+automation and data collection tasks. The reusable browser runtime lives in
+`src/core/`; site-specific behavior lives behind adapters under
+`src/sites/<site>/`.
 
-The current phase focuses only on framework initialization and profile
-verification.
+The current phase focuses on framework initialization, profile verification,
+current account detection, and a keyword search MVP.
 
 ## Current Phase Scope
 
@@ -27,14 +27,14 @@ The current phase must support:
 - launching a Playwright persistent browser context
 - verifying that the context and page are usable
 - opening the configured start URL after profile verification
-- printing the configured profile information
+- printing the configured profile and current account information
+- running keyword search through a selected site adapter
 - keeping the browser alive for manual inspection when requested
 - shutting down cleanly when the process exits
 
 The current phase must not include:
 
 - account login
-- data scraping actions beyond profile verification
 - storage adapters
 - proxy support
 - queue or scheduler
@@ -47,12 +47,12 @@ The current phase must not include:
 | Area | Choice | Current Status |
 | --- | --- | --- |
 | Runtime | Node.js | Required |
-| Language | TypeScript | Planned for explicit contracts |
+| Language | TypeScript | Required |
 | Browser automation | Playwright | Required |
 | Package manager | pnpm | Required |
 | Configuration | Environment variables | Required |
-| Schema validation | Zod | Planned |
-| Structured logging | Pino | Planned |
+| Schema validation | Zod | Implemented |
+| Structured logging | Pino | Implemented |
 | Queue layer | TBD | Future phase |
 | Storage layer | TBD | Future phase |
 | Monitoring | TBD beyond logs | Future phase |
@@ -85,44 +85,46 @@ Minimum configuration:
 
 | Name | Required | Description |
 | --- | --- | --- |
-| `XHS_USER_DATA_DIR` | Yes | Chrome user data directory used by Playwright persistent context |
-| `XHS_PROFILE_NAME` | Yes | Human-readable profile name printed in logs |
-| `XHS_BROWSER_MODE` | No | `launch` starts Chrome, `connect` attaches to an existing Chrome over CDP |
-| `XHS_CDP_URL` | No | CDP endpoint used in `connect` mode |
-| `XHS_HEADLESS` | No | Browser headless mode, defaults to `false` |
-| `XHS_BROWSER_CHANNEL` | No | Browser channel, defaults to `chrome`; use `bundled` for Playwright Chromium |
-| `XHS_EXECUTABLE_PATH` | No | Explicit Chrome executable path |
-| `XHS_PROFILE_DIRECTORY` | No | Chrome profile directory name, passed as `--profile-directory` |
-| `XHS_LOCALE` | No | Browser locale, defaults to `zh-CN` |
-| `XHS_TIMEZONE_ID` | No | Browser timezone, defaults to `Asia/Shanghai` |
-| `XHS_VIEWPORT_WIDTH` | No | Browser viewport width, defaults to `1366` |
-| `XHS_VIEWPORT_HEIGHT` | No | Browser viewport height, defaults to `768` |
-| `XHS_DEVICE_SCALE_FACTOR` | No | Browser device scale factor, defaults to `1` |
-| `XHS_BROWSER_FLAGS` | No | JSON string array or comma-separated browser launch flags |
-| `XHS_IGNORE_DEFAULT_ARGS` | No | Playwright default launch arguments to remove |
-| `XHS_START_URL` | No | Page opened after profile verification, defaults to `https://www.xiaohongshu.com/` |
-| `XHS_LOG_LEVEL` | No | Structured log level, defaults to `info` |
-| `XHS_KEEP_BROWSER_ALIVE` | No | Whether to keep browser open for manual inspection, defaults to `false` |
-| `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER` | No | Whether to open a headed login window after a headless missing-user result, defaults to `false` |
+| `APP_SITE` | No | Runtime site adapter key, defaults to `xiaohongshu` in this project |
+| `APP_USER_DATA_DIR` | Yes | Chrome user data directory used by Playwright persistent context |
+| `APP_PROFILE_NAME` | Yes | Human-readable profile name printed in logs |
+| `APP_BROWSER_MODE` | No | `launch` starts Chrome, `connect` attaches to an existing Chrome over CDP |
+| `APP_CDP_URL` | No | CDP endpoint used in `connect` mode |
+| `APP_HEADLESS` | No | Browser headless mode, defaults to `false` |
+| `APP_BROWSER_CHANNEL` | No | Browser channel, defaults to `chrome`; use `bundled` for Playwright Chromium |
+| `APP_EXECUTABLE_PATH` | No | Explicit Chrome executable path |
+| `APP_PROFILE_DIRECTORY` | No | Chrome profile directory name, passed as `--profile-directory` |
+| `APP_LOCALE` | No | Browser locale, defaults to `zh-CN` |
+| `APP_TIMEZONE_ID` | No | Browser timezone, defaults to `Asia/Shanghai` |
+| `APP_VIEWPORT_WIDTH` | No | Browser viewport width, defaults to `1366` |
+| `APP_VIEWPORT_HEIGHT` | No | Browser viewport height, defaults to `768` |
+| `APP_DEVICE_SCALE_FACTOR` | No | Browser device scale factor, defaults to `1` |
+| `APP_BROWSER_FLAGS` | No | JSON string array or comma-separated browser launch flags |
+| `APP_IGNORE_DEFAULT_ARGS` | No | Playwright default launch arguments to remove |
+| `APP_START_URL` | No | Page opened after profile verification, defaults to selected site adapter start URL |
+| `APP_LOG_LEVEL` | No | Structured log level, defaults to `info` |
+| `APP_KEEP_BROWSER_ALIVE` | No | Whether to keep browser open for manual inspection, defaults to `false` |
+| `APP_INTERACTIVE_LOGIN_ON_MISSING_USER` | No | Whether to open a headed login window after a headless missing-user result, defaults to `false` |
 
 Search CLI configuration:
 
 | Name | Required | Description |
 | --- | --- | --- |
-| `XHS_SEARCH_RECENT_DAYS` | No | Search CLI recent-day filter, defaults to `30`; `0` disables date filtering |
-| `XHS_SEARCH_LIMIT` | No | Search CLI maximum printed results per keyword, defaults to `10` |
-| `XHS_SEARCH_SCROLLS` | No | Search CLI page scroll count per keyword, defaults to `2` |
-| `XHS_SEARCH_LOG_LEVEL` | No | Search CLI structured log level, defaults to `warn` |
+| `APP_SEARCH_RECENT_DAYS` | No | Search CLI recent-day filter, defaults to `30`; `0` disables date filtering |
+| `APP_SEARCH_LIMIT` | No | Search CLI maximum printed results per keyword, defaults to `10` |
+| `APP_SEARCH_SCROLLS` | No | Search CLI page scroll count per keyword, defaults to `2` |
+| `APP_SEARCH_LOG_LEVEL` | No | Search CLI structured log level, defaults to `warn` |
+| `APP_SEARCH_SITE` | No | Search CLI site adapter key, defaults to `APP_SITE`, then `xiaohongshu` |
 
 Future configuration:
 
 | Name | Phase | Description |
 | --- | --- | --- |
-| `XHS_TIMEOUT_MS` | Phase 2 | Default action timeout |
-| `XHS_RETRY_COUNT` | Phase 2 | Retry count for recoverable failures |
-| `XHS_PROXY_SERVER` | Future | Proxy server |
-| `XHS_CONCURRENCY` | Future | Parallel task limit |
-| `XHS_STORAGE_TARGET` | Future | Storage adapter target |
+| `APP_TIMEOUT_MS` | Phase 2 | Default action timeout |
+| `APP_RETRY_COUNT` | Phase 2 | Retry count for recoverable failures |
+| `APP_PROXY_SERVER` | Future | Proxy server |
+| `APP_CONCURRENCY` | Future | Parallel task limit |
+| `APP_STORAGE_TARGET` | Future | Storage adapter target |
 
 Configuration rules:
 
@@ -131,23 +133,27 @@ Configuration rules:
 - invalid required configuration is non-recoverable
 - modules receive a validated configuration object instead of reading
   environment variables directly
-- `XHS_BROWSER_MODE=connect` attaches to an existing Chrome and must not close
+- `APP_BROWSER_MODE=connect` attaches to an existing Chrome and must not close
   the user's browser
-- `XHS_CDP_URL` must use `http`, `https`, `ws`, or `wss`
-- `XHS_BROWSER_FLAGS` should use JSON when a flag value contains commas
-- `XHS_EXECUTABLE_PATH` must be an absolute file path when provided
-- `XHS_PROFILE_DIRECTORY` should be used instead of embedding
-  `--profile-directory` inside `XHS_BROWSER_FLAGS`
+- `APP_CDP_URL` must use `http`, `https`, `ws`, or `wss`
+- `APP_BROWSER_FLAGS` should use JSON when a flag value contains commas
+- `APP_EXECUTABLE_PATH` must be an absolute file path when provided
+- `APP_PROFILE_DIRECTORY` should be used instead of embedding
+  `--profile-directory` inside `APP_BROWSER_FLAGS`
 - browser locale, timezone, viewport, and device scale factor must be applied
   through browser context options so headed login and headless runs share one
   consistent desktop environment
-- `XHS_IGNORE_DEFAULT_ARGS` should be used sparingly because removing required
+- `APP_IGNORE_DEFAULT_ARGS` should be used sparingly because removing required
   Playwright defaults can break automation
-- `XHS_START_URL` must use `http` or `https`
-- `XHS_INTERACTIVE_LOGIN_ON_MISSING_USER=true` is only supported in `launch`
+- `APP_START_URL` must use `http` or `https`
+- `APP_INTERACTIVE_LOGIN_ON_MISSING_USER=true` is only supported in `launch`
   mode; it must not attempt to log in inside a headless browser
-- search CLI configuration is loaded by `src/scripts/search-recent-notes.ts`
+- search CLI configuration is loaded by `src/scripts/search.ts`
   and must not change the MVP runtime behavior
+- reusable core configuration uses generic `APP_*` names; this project maps
+  `XHS_*` variables into the generic core config for compatibility
+- site-specific URLs, selectors, notices, and date parsing must live under
+  `src/sites/<site>/`, not under `src/core/`
 
 ## Module Contracts
 
@@ -251,11 +257,12 @@ Expected behavior:
 - logs start URL, final URL, page title, and page ready state
 - does not inspect cookies, tokens, local storage, or account secrets
 
-### Print Current User Action
+### Site Current Account Action
 
 Input:
 
 - page session after start page navigation
+- selected runtime site adapter
 
 Output:
 
@@ -263,37 +270,74 @@ Output:
 
 Expected behavior:
 
-- finds the sidebar current-user profile link labeled `我`
-- opens the visible profile page
-- logs nickname, Xiaohongshu ID, user ID, description, and profile URL
+- adapter owns site-specific account-link selectors and profile parsing
+- opens the visible profile page when the selected site requires it
+- logs generic account fields: account name, account handle, account ID,
+  description, profile URL, and site key
 - does not inspect cookies, tokens, local storage, or account secrets
 
-### Search Recent Notes Action
+Current adapter:
+
+- `src/sites/xiaohongshu/current-user-action.ts`
+
+### Generic Search Workflow
 
 Input:
 
 - page session
+- selected search site adapter
 - keyword
 - scroll count
 
 Output:
 
+- site key
 - keyword
 - search URL
 - collected card count
-- normalized note list sorted by parsed publish date
+- normalized search item list sorted by parsed publish date
 
 Expected behavior:
 
-- opens Xiaohongshu note search for the keyword
-- collects visible `section.note-item` cards
-- extracts title, author, visible publish time, like count, note ID, and URL
-- deduplicates notes by note ID or URL
-- parses common Xiaohongshu time formats such as `3天前`, `05-27`, and
-  `2025-12-04`
+- opens the URL returned by the selected site adapter
+- waits and scrolls through a page using generic browser behavior
+- receives visible raw items from the adapter
+- deduplicates items by item ID or URL
+- asks the adapter to parse visible publish time text
 - does not inspect cookies, tokens, local storage, or account secrets
 - treats site selector changes as recoverable maintenance work, not a reason to
   scatter scraping logic across modules
+
+### Search Site Adapter
+
+Input:
+
+- keyword
+- page session
+- current time for date parsing
+
+Output:
+
+- search URL
+- raw visible search result items
+- parsed publish date for each visible item when possible
+
+Expected behavior:
+
+- owns site URLs and selectors
+- owns site-specific dismissible notices
+- owns site-specific visible date parsing rules
+- exposes results to the generic search workflow through `SearchSiteAdapter`
+- must not import from another site adapter
+
+Current adapter:
+
+- `src/sites/xiaohongshu/search-adapter.ts`
+
+Reusable core boundary:
+
+- `src/core/search/search-workflow.ts` must not contain Xiaohongshu URLs,
+  selectors, text labels, or date parsing assumptions
 
 ### Transform
 
@@ -355,6 +399,7 @@ Runtime configuration:
 
 ```text
 RuntimeConfig
+  site.siteKey
   profile.userDataDir
   profile.profileName
   browser.connectionMode
@@ -367,7 +412,25 @@ RuntimeConfig
   browser.ignoredDefaultArgs
   navigation.startUrl
   runtime.keepBrowserAlive
+  runtime.interactiveLoginOnMissingUser
   logging.level
+```
+
+Current account result:
+
+```text
+CurrentAccountResult
+  siteKey
+  displayName
+  profileUrl
+  accountId
+  accountName
+  accountHandle
+  description
+  found
+  metadata
+  startedAt
+  completedAt
 ```
 
 Profile verification result:
@@ -393,6 +456,9 @@ Start process
 Load and validate configuration
         |
         v
+Select runtime site adapter
+        |
+        v
 Create logger
         |
         v
@@ -408,7 +474,7 @@ Run profile verification action
 Open configured start URL
         |
         v
-Print profile information
+Print profile and current account information
         |
         v
 Keep browser alive or shutdown
@@ -431,8 +497,8 @@ Current phase behavior:
 
 Non-recoverable errors:
 
-- missing `XHS_USER_DATA_DIR`
-- missing `XHS_PROFILE_NAME`
+- missing `APP_USER_DATA_DIR`
+- missing `APP_PROFILE_NAME`
 - profile path does not exist
 - profile is already locked by another browser instance
 - Playwright cannot launch the persistent context
@@ -470,7 +536,7 @@ Phase 1:
 
 Phase 2:
 
-- search action
+- site-adapter search hardening
 - user action
 - note action
 - action-level schemas

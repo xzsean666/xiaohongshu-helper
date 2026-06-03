@@ -2,24 +2,26 @@ import {
   closeBrowserSession,
   createBrowserSession,
   type BrowserSession
-} from "../browser/persistent-context.js";
+} from "../core/browser/browser-session.js";
 import { loadRuntimeConfig } from "../config/runtime-config.js";
 import {
   closePageSession,
   createPageSession,
   type PageSession
-} from "../context/page-session.js";
-import { openStartPageAction } from "../actions/open-start-page-action.js";
-import { printCurrentUserAction } from "../actions/print-current-user-action.js";
-import { verifyProfileAction } from "../actions/verify-profile-action.js";
-import { createLogger, serializeError } from "../monitoring/logger.js";
-import type { BrowserRuntimeConfig, RuntimeConfig } from "../types/runtime.js";
+} from "../core/context/page-session.js";
+import { openStartPageAction } from "../core/actions/open-start-page-action.js";
+import { verifyProfileAction } from "../core/actions/verify-profile-action.js";
+import { createLogger, serializeError } from "../core/monitoring/logger.js";
+import type { BrowserRuntimeConfig, RuntimeConfig } from "../core/types/runtime.js";
+import type { RuntimeSiteAdapter } from "../core/types/site-runtime.js";
 import type { RuntimeExecutionResult } from "../types/runtime-result.js";
+import { getRuntimeSiteAdapter } from "../sites/site-registry.js";
 
 export async function runMvpRuntime(
   environmentVariables: NodeJS.ProcessEnv
 ): Promise<RuntimeExecutionResult> {
   const runtimeConfig = loadRuntimeConfig(environmentVariables);
+  const runtimeSiteAdapter = getRuntimeSiteAdapter(runtimeConfig.site.siteKey);
   const logger = createLogger(runtimeConfig.logging);
   let browserSession: BrowserSession | undefined;
   let pageSession: PageSession | undefined;
@@ -62,6 +64,8 @@ export async function runMvpRuntime(
       {
         module: "runtime",
         stage: "configuration_loaded",
+        siteKey: runtimeSiteAdapter.siteKey,
+        siteDisplayName: runtimeSiteAdapter.displayName,
         profileName: runtimeConfig.profile.profileName,
         userDataDir: runtimeConfig.profile.userDataDir,
         headless: runtimeConfig.browser.headless,
@@ -85,6 +89,7 @@ export async function runMvpRuntime(
     let runtimeResult = await runRuntimePass(
       runtimeConfig,
       runtimeConfig.browser,
+      runtimeSiteAdapter,
       logger,
       (activeBrowserSession, activePageSession) => {
         browserSession = activeBrowserSession;
@@ -107,6 +112,7 @@ export async function runMvpRuntime(
       runtimeResult = await runRuntimePass(
         runtimeConfig,
         runtimeConfig.browser,
+        runtimeSiteAdapter,
         logger,
         (activeBrowserSession, activePageSession) => {
           browserSession = activeBrowserSession;
@@ -152,6 +158,7 @@ type ActiveSessionSetter = (
 async function runRuntimePass(
   runtimeConfig: RuntimeConfig,
   browserConfig: BrowserRuntimeConfig,
+  runtimeSiteAdapter: RuntimeSiteAdapter,
   logger: ReturnType<typeof createLogger>,
   setActiveSession: ActiveSessionSetter
 ): Promise<RuntimeExecutionResult> {
@@ -168,7 +175,9 @@ async function runRuntimePass(
       allowNewPage: browserConfig.connectionMode !== "connect",
       preferNewPage: false,
       requiredExistingPageHostSuffix:
-        browserConfig.connectionMode === "connect" ? "xiaohongshu.com" : undefined
+        browserConfig.connectionMode === "connect"
+          ? runtimeSiteAdapter.targetHostSuffix
+          : undefined
     }
   );
 
@@ -184,7 +193,10 @@ async function runRuntimePass(
     runtimeConfig.navigation,
     logger
   );
-  const currentUser = await printCurrentUserAction(activePageSession, logger);
+  const currentUser = await runtimeSiteAdapter.getCurrentAccount(
+    activePageSession,
+    logger
+  );
 
   return {
     profileVerification,

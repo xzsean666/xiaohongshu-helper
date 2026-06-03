@@ -76,4 +76,3 @@ async function safeReadPageReadyState(pageSession: PageSession): Promise<string>
     return "unknown";
   }
 }
-

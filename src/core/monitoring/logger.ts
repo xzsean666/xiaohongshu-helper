@@ -5,7 +5,7 @@ export function createLogger(loggingConfig: LoggingConfig): Logger {
   return pino({
     level: loggingConfig.level,
     base: {
-      app: "xiaohongshu-helper"
+      app: "playwright-runtime"
     },
     timestamp: pino.stdTimeFunctions.isoTime
   });

@@ -26,6 +26,10 @@ export interface ProfileConfig {
   readonly profileName: string;
 }
 
+export interface SiteConfig {
+  readonly siteKey: string;
+}
+
 export interface BrowserRuntimeConfig {
   readonly connectionMode: BrowserConnectionMode;
   readonly cdpUrl: string | undefined;
@@ -58,6 +62,7 @@ export interface LoggingConfig {
 }
 
 export interface RuntimeConfig {
+  readonly site: SiteConfig;
   readonly profile: ProfileConfig;
   readonly browser: BrowserRuntimeConfig;
   readonly navigation: NavigationConfig;

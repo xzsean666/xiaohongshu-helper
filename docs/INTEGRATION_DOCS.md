@@ -21,6 +21,7 @@ Last checked: 2026-06-03.
 | Playwright docs | https://playwright.dev/docs/intro |
 | Playwright BrowserType API | https://playwright.dev/docs/api/class-browsertype |
 | Playwright persistent context API | https://playwright.dev/docs/api/class-browsertype#browser-type-launch-persistent-context |
+| Playwright CDP connect API | https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp |
 | Playwright browsers guide | https://playwright.dev/docs/browsers |
 | pnpm docs | https://pnpm.io/ |
 | pnpm workspace docs | https://pnpm.io/workspaces |

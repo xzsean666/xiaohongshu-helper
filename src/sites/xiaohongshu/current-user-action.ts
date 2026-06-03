@@ -1,11 +1,11 @@
 import type { Logger } from "pino";
-import type { PageSession } from "../context/page-session.js";
-import type { CurrentUserResult } from "../types/current-user.js";
+import type { PageSession } from "../../core/context/page-session.js";
+import type { CurrentAccountResult } from "../../core/types/current-account.js";
 
-export async function printCurrentUserAction(
+export async function getCurrentAccountAction(
   pageSession: PageSession,
   logger: Logger
-): Promise<CurrentUserResult> {
+): Promise<CurrentAccountResult> {
   const startedAt = new Date().toISOString();
 
   logger.info(
@@ -20,15 +20,18 @@ export async function printCurrentUserAction(
   const profileUrl = await findCurrentUserProfileUrl(pageSession);
 
   if (profileUrl === "") {
-    const missingResult: CurrentUserResult = {
+    const missingResult: CurrentAccountResult = {
+      siteKey: "xiaohongshu",
+      displayName: "小红书",
       profileUrl: "",
-      userId: "",
-      nickname: "",
-      redId: "",
+      accountId: "",
+      accountName: "",
+      accountHandle: "",
       description: "",
       found: false,
       startedAt,
-      completedAt: new Date().toISOString()
+      completedAt: new Date().toISOString(),
+      metadata: {}
     };
 
     logger.warn(
@@ -57,15 +60,25 @@ export async function printCurrentUserAction(
     description: await readLocatorText(pageSession, ".user-desc")
   };
 
-  const result: CurrentUserResult = {
+  const userId = readUserIdFromProfileUrl(pageSession.page.url());
+  const redId = normalizeRedId(userDetails.redIdText);
+
+  const result: CurrentAccountResult = {
+    siteKey: "xiaohongshu",
+    displayName: "小红书",
     profileUrl: pageSession.page.url(),
-    userId: readUserIdFromProfileUrl(pageSession.page.url()),
-    nickname: userDetails.nickname,
-    redId: normalizeRedId(userDetails.redIdText),
+    accountId: userId,
+    accountName: userDetails.nickname,
+    accountHandle: redId,
     description: userDetails.description,
     found: userDetails.nickname !== "",
     startedAt,
-    completedAt: new Date().toISOString()
+    completedAt: new Date().toISOString(),
+    metadata: {
+      nickname: userDetails.nickname,
+      redId,
+      userId
+    }
   };
 
   logger.info(
@@ -74,11 +87,12 @@ export async function printCurrentUserAction(
       action: "print_current_user",
       stage: "completed",
       found: result.found,
-      nickname: result.nickname,
-      redId: result.redId,
+      accountName: result.accountName,
+      accountHandle: result.accountHandle,
       description: result.description,
-      userId: result.userId,
+      accountId: result.accountId,
       profileUrl: result.profileUrl,
+      siteKey: result.siteKey,
       startedAt: result.startedAt,
       completedAt: result.completedAt
     },

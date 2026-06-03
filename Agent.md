@@ -5,17 +5,21 @@ All supporting project documents must live under `docs/`.
 
 ## Project
 
-Xiaohongshu Helper is a Node.js and Playwright data collection framework.
-The current phase is framework initialization only:
+Xiaohongshu Helper is a Node.js and Playwright browser automation framework.
+The reusable runtime lives in `src/core/`; Xiaohongshu behavior lives in
+`src/sites/xiaohongshu/` behind site adapters.
+
+The current phase includes framework initialization and a keyword search MVP:
 
 - load an existing Chrome profile
 - create a persistent browser context
 - verify the context is usable
 - print the active profile information
-- keep the browser alive for manual verification
+- run site-adapter keyword search
+- keep the browser alive for manual verification when configured
 
-The framework does not implement account login, distributed scheduling,
-storage, proxy management, UI, or business data collection in the current phase.
+The framework does not implement account login, distributed scheduling, storage,
+proxy management, UI, or direct API integration in the current phase.
 
 ## Execution Protocol
 
@@ -44,6 +48,7 @@ Produce:
 - `docs/SPEC.md`
 - `docs/BUILD.md`
 - `docs/INTEGRATION_DOCS.md`
+- any reusable operation guide under `docs/`
 
 Do not write implementation code during this step.
 
@@ -98,16 +103,24 @@ Do not push unless explicitly requested.
 
 The planned source tree must keep these responsibilities separate:
 
-- `src/config/`: environment and runtime configuration loading
+- `src/core/config/`: reusable `APP_*` environment parsing and validation
+- `src/config/`: project compatibility mapping, including `XHS_*` aliases
 - `src/runtime/`: boot, run, shutdown lifecycle orchestration
-- `src/browser/`: Playwright browser and persistent context creation
-- `src/context/`: page/session abstractions created from the browser context
-- `src/actions/`: isolated browser actions such as profile verification
+- `src/core/browser/`: Playwright browser and persistent context creation
+- `src/core/context/`: page/session abstractions created from the browser context
+- `src/core/actions/`: generic browser actions such as profile verification
+- `src/core/search/`: reusable search workflow and search adapter contracts
+- `src/sites/<site>/`: site URLs, selectors, account detection, and date parsing
 - `src/transform/`: raw-to-structured data conversion
 - `src/storage/`: output adapters, added only when storage is in scope
-- `src/monitoring/`: logging, metrics, and error reporting
-- `src/types/`: shared TypeScript contracts
-- `scripts/`: operational scripts that do not belong in application modules
+- `src/core/monitoring/`: logging, metrics, and error reporting
+- `src/core/types/`: reusable TypeScript contracts
+- `src/types/`: project-level result contracts
+- `src/scripts/`: operational scripts that do not belong in application modules
+
+Core code must not contain Xiaohongshu URLs, selectors, UI labels, or `XHS_*`
+configuration names. Add or change site behavior through `src/sites/<site>/`
+and `src/sites/site-registry.ts`.
 
 ## Dependency Policy
 
@@ -129,4 +142,3 @@ Stop and revise the design if any of the following appear:
 - naming becomes abbreviated or ambiguous
 - configuration or state becomes implicit
 - complexity increases without a clear current-phase need
-

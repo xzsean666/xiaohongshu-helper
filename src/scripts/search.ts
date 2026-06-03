@@ -1,26 +1,28 @@
-import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
+import { createInterface } from "node:readline/promises";
 import {
   closeBrowserSession,
   createBrowserSession,
   type BrowserSession
-} from "../browser/persistent-context.js";
-import { loadLocalEnvFile } from "../config/local-env-file.js";
+} from "../core/browser/browser-session.js";
+import { loadLocalEnvFile } from "../core/config/local-env-file.js";
 import { loadRuntimeConfig } from "../config/runtime-config.js";
 import {
   closePageSession,
   createPageSession,
   type PageSession
-} from "../context/page-session.js";
-import { searchRecentNotesAction } from "../actions/search-recent-notes-action.js";
-import { createLogger, serializeError } from "../monitoring/logger.js";
-import type { LogLevel } from "../types/runtime.js";
+} from "../core/context/page-session.js";
 import type {
-  SearchRecentNote,
-  SearchRecentNotesResult
-} from "../types/search-recent-notes.js";
+  SearchItem,
+  SearchResult
+} from "../core/search/search-types.js";
+import { runSearchWorkflow } from "../core/search/search-workflow.js";
+import { createLogger, serializeError } from "../core/monitoring/logger.js";
+import type { LogLevel } from "../core/types/runtime.js";
+import { getSearchSiteAdapter, listSearchSiteKeys } from "../sites/site-registry.js";
 
 interface SearchCliOptions {
+  readonly siteKey: string;
   readonly keywords: readonly string[];
   readonly recentDays: number;
   readonly limitPerKeyword: number;
@@ -31,10 +33,11 @@ interface SearchCliOptions {
 }
 
 interface PrintableKeywordResult {
+  readonly siteKey: string;
   readonly keyword: string;
   readonly searchUrl: string;
   readonly collectedCount: number;
-  readonly matchedNotes: readonly SearchRecentNote[];
+  readonly matchedItems: readonly SearchItem[];
   readonly usedFallback: boolean;
 }
 
@@ -52,12 +55,16 @@ async function main(): Promise<void> {
     throw new Error("At least one keyword is required.");
   }
 
+  const siteAdapter = getSearchSiteAdapter(cliOptions.siteKey);
   const runtimeConfig = loadRuntimeConfig({
     ...process.env,
+    APP_HEADLESS: cliOptions.headed ? "false" : process.env.APP_HEADLESS,
     XHS_HEADLESS: cliOptions.headed ? "false" : process.env.XHS_HEADLESS
   });
   const logger = createLogger({
-    level: parseSearchLogLevel(process.env.XHS_SEARCH_LOG_LEVEL)
+    level: parseSearchLogLevel(
+      process.env.APP_SEARCH_LOG_LEVEL ?? process.env.XHS_SEARCH_LOG_LEVEL
+    )
   });
   let browserSession: BrowserSession | undefined;
   let pageSession: PageSession | undefined;
@@ -76,17 +83,18 @@ async function main(): Promise<void> {
         preferNewPage: false,
         requiredExistingPageHostSuffix:
           runtimeConfig.browser.connectionMode === "connect"
-            ? "xiaohongshu.com"
+            ? siteAdapter.targetHostSuffix
             : undefined
       }
     );
 
-    const results: SearchRecentNotesResult[] = [];
+    const results: SearchResult[] = [];
 
     for (const keyword of cliOptions.keywords) {
       results.push(
-        await searchRecentNotesAction(
+        await runSearchWorkflow(
           pageSession,
+          siteAdapter,
           {
             keyword,
             scrollCount: cliOptions.scrollCount
@@ -136,9 +144,24 @@ async function resolveCliOptions(
 
 function parseCliOptions(rawArguments: readonly string[]): SearchCliOptions {
   const keywords: string[] = [];
-  let recentDays = parseNumberOption(process.env.XHS_SEARCH_RECENT_DAYS, 30);
-  let limitPerKeyword = parseNumberOption(process.env.XHS_SEARCH_LIMIT, 10);
-  let scrollCount = parseNumberOption(process.env.XHS_SEARCH_SCROLLS, 2);
+  let siteKey =
+    process.env.APP_SEARCH_SITE ??
+    process.env.XHS_SEARCH_SITE ??
+    process.env.APP_SITE ??
+    process.env.XHS_SITE ??
+    "xiaohongshu";
+  let recentDays = parseNumberOption(
+    process.env.APP_SEARCH_RECENT_DAYS ?? process.env.XHS_SEARCH_RECENT_DAYS,
+    30
+  );
+  let limitPerKeyword = parseNumberOption(
+    process.env.APP_SEARCH_LIMIT ?? process.env.XHS_SEARCH_LIMIT,
+    10
+  );
+  let scrollCount = parseNumberOption(
+    process.env.APP_SEARCH_SCROLLS ?? process.env.XHS_SEARCH_SCROLLS,
+    2
+  );
   let json = false;
   let headed = false;
   let help = false;
@@ -162,6 +185,17 @@ function parseCliOptions(rawArguments: readonly string[]): SearchCliOptions {
 
     if (argument === "--headed") {
       headed = true;
+      continue;
+    }
+
+    if (argument.startsWith("--site=")) {
+      siteKey = parseRequiredStringOption(argument.slice("--site=".length), "--site");
+      continue;
+    }
+
+    if (argument === "--site") {
+      siteKey = parseRequiredStringOption(rawArguments[index + 1], "--site");
+      index += 1;
       continue;
     }
 
@@ -211,6 +245,7 @@ function parseCliOptions(rawArguments: readonly string[]): SearchCliOptions {
   }
 
   return {
+    siteKey,
     keywords: dedupeKeywords(keywords),
     recentDays,
     limitPerKeyword,
@@ -276,25 +311,26 @@ function dedupeKeywords(keywords: readonly string[]): readonly string[] {
 }
 
 function buildPrintableKeywordResult(
-  result: SearchRecentNotesResult,
+  result: SearchResult,
   cliOptions: SearchCliOptions
 ): PrintableKeywordResult {
-  const filteredNotes =
+  const filteredItems =
     cliOptions.recentDays === 0
-      ? result.notes
-      : result.notes.filter(
-          (note) =>
-            note.ageDays !== undefined && note.ageDays <= cliOptions.recentDays
+      ? result.items
+      : result.items.filter(
+          (item) =>
+            item.ageDays !== undefined && item.ageDays <= cliOptions.recentDays
         );
-  const matchedNotes =
-    filteredNotes.length > 0 ? filteredNotes : result.notes.slice(0, cliOptions.limitPerKeyword);
+  const matchedItems =
+    filteredItems.length > 0 ? filteredItems : result.items.slice(0, cliOptions.limitPerKeyword);
 
   return {
+    siteKey: result.siteKey,
     keyword: result.keyword,
     searchUrl: result.searchUrl,
     collectedCount: result.collectedCount,
-    matchedNotes: matchedNotes.slice(0, cliOptions.limitPerKeyword),
-    usedFallback: filteredNotes.length === 0 && result.notes.length > 0
+    matchedItems: matchedItems.slice(0, cliOptions.limitPerKeyword),
+    usedFallback: filteredItems.length === 0 && result.items.length > 0
   };
 }
 
@@ -302,10 +338,10 @@ function printKeywordResults(
   results: readonly PrintableKeywordResult[],
   cliOptions: SearchCliOptions
 ): void {
-  console.log("小红书最近相关结果");
+  console.log("最近相关结果");
   console.log(`生成时间：${formatDateTime(new Date())}`);
   console.log(
-    `范围：${
+    `站点：${cliOptions.siteKey}；范围：${
       cliOptions.recentDays === 0 ? "不过滤日期" : `最近 ${cliOptions.recentDays} 天`
     }；每个关键词最多 ${cliOptions.limitPerKeyword} 条；滚动 ${cliOptions.scrollCount} 次`
   );
@@ -318,38 +354,38 @@ function printKeywordResults(
 
     if (result.usedFallback) {
       console.log(
-        `未找到指定时间范围内的可解析结果，下面显示已收集结果中最近的 ${result.matchedNotes.length} 条。`
+        `未找到指定时间范围内的可解析结果，下面显示已收集结果中最近的 ${result.matchedItems.length} 条。`
       );
     }
 
-    if (result.matchedNotes.length === 0) {
+    if (result.matchedItems.length === 0) {
       console.log("没有收集到结果。");
       continue;
     }
 
-    result.matchedNotes.forEach((note, index) => {
+    result.matchedItems.forEach((item, index) => {
       console.log("");
-      console.log(`${index + 1}. ${note.title}`);
-      console.log(`   作者：${note.author || "未知"}`);
+      console.log(`${index + 1}. ${item.title}`);
+      console.log(`   作者：${item.author || "未知"}`);
       console.log(
-        `   时间：${formatPublishedAt(note)}${
-          note.likeCountText === "" ? "" : ` | 点赞：${note.likeCountText}`
+        `   时间：${formatPublishedAt(item)}${
+          item.likeCountText === "" ? "" : ` | 点赞：${item.likeCountText}`
         }`
       );
-      console.log(`   链接：${note.url}`);
+      console.log(`   链接：${item.url}`);
     });
   }
 }
 
-function formatPublishedAt(note: SearchRecentNote): string {
-  const dateText = note.publishedAt === "" ? "" : formatDate(new Date(note.publishedAt));
-  const ageText = note.ageDays === undefined ? "" : `，约 ${note.ageDays} 天前`;
+function formatPublishedAt(item: SearchItem): string {
+  const dateText = item.publishedAt === "" ? "" : formatDate(new Date(item.publishedAt));
+  const ageText = item.ageDays === undefined ? "" : `，约 ${item.ageDays} 天前`;
 
   if (dateText === "") {
-    return note.publishedAtText || "未知";
+    return item.publishedAtText || "未知";
   }
 
-  return `${note.publishedAtText}（${dateText}${ageText}）`;
+  return `${item.publishedAtText}（${dateText}${ageText}）`;
 }
 
 function formatDate(date: Date): string {
@@ -396,21 +432,34 @@ function parseRequiredNumberOption(
   return parsedValue;
 }
 
+function parseRequiredStringOption(
+  value: string | undefined,
+  optionName: string
+): string {
+  if (value === undefined || value.trim() === "") {
+    throw new Error(`${optionName} requires a non-empty value.`);
+  }
+
+  return value.trim();
+}
+
 function printHelp(): void {
   console.log(`Usage:
-  pnpm run search -- <关键词...>
+  pnpm run search -- [--site=xiaohongshu] <关键词...>
   pnpm run search
 
 Examples:
   pnpm run search -- 咖啡 成都
+  pnpm run search -- --site=xiaohongshu 咖啡 成都
   pnpm run search -- "咖啡,露营,上海" --days=14 --limit=8
   pnpm run search -- 咖啡 --headed
 
 Options:
+  --site <name>        站点适配器，默认 xiaohongshu；可用：${listSearchSiteKeys().join(", ")}
   --days <number>      只显示最近 N 天；0 表示不过滤日期，默认 30
   --limit <number>     每个关键词最多输出 N 条，默认 10
   --scrolls <number>   每个关键词搜索页向下滚动次数，默认 2
-  --headed             可见浏览器调试运行，覆盖 XHS_HEADLESS=false
+  --headed             可见浏览器调试运行，覆盖 APP_HEADLESS=false
   --json               输出 JSON
   --help               显示帮助
 `);

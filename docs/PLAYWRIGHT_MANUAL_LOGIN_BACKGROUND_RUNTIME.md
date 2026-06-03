@@ -463,20 +463,20 @@ Sensitive data must not flow into:
 Generic variable names for new projects:
 
 ```text
-APP_BROWSER_USER_DATA_DIR=~/.cache/<project-name>/chrome-user-data
-APP_BROWSER_PROFILE_NAME=isolated-automation
+APP_USER_DATA_DIR=~/.cache/<project-name>/chrome-user-data
+APP_PROFILE_NAME=isolated-automation
 APP_BROWSER_MODE=launch
-APP_BROWSER_HEADLESS=true
+APP_HEADLESS=true
 APP_BROWSER_CHANNEL=chrome
-APP_BROWSER_EXECUTABLE_PATH=/opt/google/chrome/google-chrome
-APP_BROWSER_PROFILE_DIRECTORY=Default
-APP_BROWSER_LOCALE=zh-CN
-APP_BROWSER_TIMEZONE_ID=Asia/Shanghai
-APP_BROWSER_VIEWPORT_WIDTH=1366
-APP_BROWSER_VIEWPORT_HEIGHT=768
-APP_BROWSER_DEVICE_SCALE_FACTOR=1
-APP_BROWSER_START_URL=https://example.com/
-APP_INTERACTIVE_LOGIN_ON_MISSING_AUTH=true
+APP_EXECUTABLE_PATH=/opt/google/chrome/google-chrome
+APP_PROFILE_DIRECTORY=Default
+APP_LOCALE=zh-CN
+APP_TIMEZONE_ID=Asia/Shanghai
+APP_VIEWPORT_WIDTH=1366
+APP_VIEWPORT_HEIGHT=768
+APP_DEVICE_SCALE_FACTOR=1
+APP_START_URL=https://example.com/
+APP_INTERACTIVE_LOGIN_ON_MISSING_USER=true
 APP_BROWSER_FLAGS='["--no-first-run","--no-default-browser-check"]'
 APP_IGNORE_DEFAULT_ARGS='[]'
 ```
@@ -486,11 +486,11 @@ Project-specific names can be used, but keep the same structure.
 For visible debugging:
 
 ```text
-APP_BROWSER_HEADLESS=false
-APP_INTERACTIVE_LOGIN_ON_MISSING_AUTH=false
+APP_HEADLESS=false
+APP_INTERACTIVE_LOGIN_ON_MISSING_USER=false
 ```
 
-Set `APP_INTERACTIVE_LOGIN_ON_MISSING_AUTH=false` during a fully visible debug
+Set `APP_INTERACTIVE_LOGIN_ON_MISSING_USER=false` during a fully visible debug
 run because the whole browser is already visible. Keep it enabled for normal
 headless background runs that need an automatic login fallback.
 
@@ -543,8 +543,9 @@ Recommended result shape:
 ```text
 AuthResult
   found: boolean
-  userDisplayName: string
-  userId: string
+  accountName: string
+  accountId: string
+  accountHandle: string
   profileUrl: string
   detectedAt: string
 ```
@@ -577,7 +578,7 @@ After release:
 For visible debug mode:
 
 ```text
-APP_BROWSER_HEADLESS=false
+APP_HEADLESS=false
 ```
 
 The runtime should open the normal automation window immediately and let the
@@ -680,32 +681,34 @@ Avoid:
 16. Document the risk-control boundary and avoid making no-risk guarantees.
 17. Commit docs and config examples with the implementation.
 
-## Mapping To This Project
+## Environment Contract
 
-This project uses the generic pattern with these names:
+Recommended generic names for projects using this pattern:
 
 ```text
-APP_BROWSER_USER_DATA_DIR        -> XHS_USER_DATA_DIR
-APP_BROWSER_PROFILE_NAME         -> XHS_PROFILE_NAME
-APP_BROWSER_MODE                 -> XHS_BROWSER_MODE
-APP_BROWSER_HEADLESS             -> XHS_HEADLESS
-APP_BROWSER_CHANNEL              -> XHS_BROWSER_CHANNEL
-APP_BROWSER_EXECUTABLE_PATH      -> XHS_EXECUTABLE_PATH
-APP_BROWSER_PROFILE_DIRECTORY    -> XHS_PROFILE_DIRECTORY
-APP_BROWSER_LOCALE               -> XHS_LOCALE
-APP_BROWSER_TIMEZONE_ID          -> XHS_TIMEZONE_ID
-APP_BROWSER_VIEWPORT_WIDTH       -> XHS_VIEWPORT_WIDTH
-APP_BROWSER_VIEWPORT_HEIGHT      -> XHS_VIEWPORT_HEIGHT
-APP_BROWSER_DEVICE_SCALE_FACTOR  -> XHS_DEVICE_SCALE_FACTOR
-APP_BROWSER_START_URL            -> XHS_START_URL
-APP_INTERACTIVE_LOGIN_ON_MISSING_AUTH
-                                  -> XHS_INTERACTIVE_LOGIN_ON_MISSING_USER
+APP_USER_DATA_DIR
+APP_PROFILE_NAME
+APP_BROWSER_MODE
+APP_HEADLESS
+APP_BROWSER_CHANNEL
+APP_EXECUTABLE_PATH
+APP_PROFILE_DIRECTORY
+APP_LOCALE
+APP_TIMEZONE_ID
+APP_VIEWPORT_WIDTH
+APP_VIEWPORT_HEIGHT
+APP_DEVICE_SCALE_FACTOR
+APP_START_URL
+APP_INTERACTIVE_LOGIN_ON_MISSING_USER
 ```
 
-Current local profile path:
+Projects may add compatibility aliases, but the reusable runtime should keep
+one generic configuration contract internally.
+
+Example isolated profile path:
 
 ```text
-/home/sean/.cache/xiaohongshu-helper/chrome-user-data
+~/.cache/<project-name>/chrome-user-data
 ```
 
 Current proven lifecycle:

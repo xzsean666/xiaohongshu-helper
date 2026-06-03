@@ -1,4 +1,4 @@
-# Xiaohongshu Data Collection Framework Architecture
+# Playwright Data Collection Framework Architecture
 
 ## Current Step
 
@@ -10,16 +10,20 @@ implementation code.
 
 ## Overall System Architecture
 
-The framework is organized around a single runtime lifecycle. Configuration is
-loaded first, the browser layer opens a persistent Playwright context backed by
-an existing Chrome profile, actions operate on that context, and the runtime
-shuts down resources explicitly.
+The framework is organized around a reusable Playwright core and thin site
+adapters. Configuration is loaded first, the runtime selects a site adapter, the
+browser layer opens or connects to a Chrome context, generic workflows operate
+on a page session, and site adapters provide URLs, selectors, account parsing,
+and visible date parsing.
 
 ```text
 Configuration Layer
         |
         v
 Runtime Layer
+        |
+        v
+Site Adapter Layer
         |
         v
 Browser Layer
@@ -61,6 +65,9 @@ Open configured start URL
 Print current profile information
         |
         v
+Run adapter search workflow
+        |
+        v
 Keep browser alive
 ```
 
@@ -75,20 +82,28 @@ docs/
   INTEGRATION_DOCS.md
   nextsession.md
 src/
+  core/
+    actions/
+    browser/
+    config/
+    context/
+    monitoring/
+    search/
+    types/
   config/
   runtime/
-  browser/
-  context/
-  actions/
+  sites/
+    xiaohongshu/
   transform/
   storage/
-  monitoring/
   types/
-scripts/
+  scripts/
 ```
 
-The current repository may not contain implementation directories yet. They are
-reserved for Step 4 after explicit user approval.
+Core modules contain reusable browser lifecycle, page lifecycle, config,
+logging, and search workflow logic. Site modules contain URLs, selectors,
+site-specific authentication, site-specific notices, and visible date parsing.
+`src/core/` must remain reusable for other browser automation projects.
 
 ## Module Breakdown
 
@@ -104,6 +119,7 @@ Input:
 
 - `user_data_dir`
 - `profile_name`
+- `site`
 - `browser_mode`
 - `cdp_url`
 - `headless`
@@ -142,7 +158,7 @@ Purpose:
 Input:
 
 - validated runtime configuration
-- selected action
+- selected runtime site adapter
 
 Output:
 
@@ -155,10 +171,12 @@ Dependencies:
 - browser module
 - monitoring module
 - action module
+- site registry
 
 Rules:
 
 - runtime coordinates modules but does not contain browser automation details
+- runtime depends on the `RuntimeSiteAdapter` contract, not on a concrete site
 - runtime does not transform or persist business data
 
 ### Browser Module
@@ -224,17 +242,21 @@ Rules:
 
 Purpose:
 
-- execute isolated browser tasks
+- execute isolated browser tasks and site-specific adapters
 - interact with pages
 - collect raw outputs
 
-Current action:
+Current core actions:
 
 - verify profile context availability
 - open configured start URL
-- print current profile information
 
-Future actions:
+Current site actions and adapters:
+
+- print current account information through the selected runtime adapter
+- collect search cards through the selected search adapter
+
+Future site actions:
 
 - search
 - feed
@@ -260,9 +282,47 @@ Dependencies:
 
 Rules:
 
+- `src/core` must not contain Xiaohongshu URLs, CSS selectors, UI labels, or
+  date parsing assumptions
+- new sites should be added under `src/sites/<site>/`
+- generic search flow belongs in `src/core/search`
+- site-specific search URL construction and extraction belongs in the site
+  adapter
 - each action must be understandable in isolation
 - actions must not write directly to storage
 - actions must not mutate global configuration
+
+### Site Adapter Module
+
+Purpose:
+
+- isolate all site-specific behavior behind explicit contracts
+- provide runtime account detection and search extraction for each supported site
+
+Input:
+
+- page session
+- keyword for search adapters
+- logger
+
+Output:
+
+- current account result
+- raw search result items
+- parsed visible publish dates
+
+Dependencies:
+
+- core page session type
+- core adapter contracts
+- logger
+
+Rules:
+
+- no site adapter imports another site adapter
+- selectors, URLs, visible UI labels, and site-specific time parsing stay here
+- adding a site means adding `src/sites/<site>/` and registering it in
+  `src/sites/site-registry.ts`
 
 ### Transform Module
 
@@ -383,6 +443,9 @@ Environment variables
 Validated runtime configuration
         |
         v
+Selected site adapter
+        |
+        v
 Persistent browser context
         |
         v
@@ -396,6 +459,12 @@ Raw profile verification result
         |
         v
 Open start page result
+        |
+        v
+Current account result
+        |
+        v
+Search workflow result
         |
         v
 Structured log output
@@ -437,6 +506,9 @@ Initialize
         |
         v
 Load configuration
+        |
+        v
+Select site adapter
         |
         v
 Load profile
@@ -522,7 +594,8 @@ Strategy:
 4. Keep runtime orchestration separate from browser automation so lifecycle
    behavior remains readable.
 5. Keep actions independent and composable. New collection tasks should be added
-   as new actions rather than changing the browser layer.
+   as new workflows or site adapter methods rather than changing the browser
+   layer.
 6. Keep raw data separate from transformed data to prevent action modules from
    becoming mixed browser and data-normalization modules.
 7. Defer storage, queueing, scheduling, proxy management, metrics, and plugin
@@ -533,6 +606,8 @@ Strategy:
 10. Use pnpm only and keep the project workspace-compatible from the start.
 11. Default to the branded Chrome channel for Chrome profile reuse. Use the
     `bundled` channel only for Playwright-managed Chromium profiles.
+12. Keep `src/core/` free of site names, URLs, selectors, UI text, and legacy
+    compatibility environment names.
 
 ## Current Phase Acceptance Criteria
 
@@ -541,6 +616,7 @@ Strategy:
 - context availability can be verified
 - configured start URL can be opened
 - current profile information can be printed
+- keyword search can run through the registered Xiaohongshu search adapter
 - browser can remain open for manual inspection
 - failure modes are reported with structured logs
 
@@ -552,6 +628,5 @@ Strategy:
 - distributed runtime
 - scheduler or queue
 - UI
-- scraping task implementations beyond profile verification
-- page collection beyond opening the configured start URL
+- platform-specific logic outside `src/sites/<site>/`
 - plugin system
