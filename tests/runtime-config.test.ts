@@ -17,7 +17,11 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
       XHS_PROFILE_NAME: "automation-profile",
       XHS_HEADLESS: "true",
       XHS_BROWSER_CHANNEL: "bundled",
+      XHS_EXECUTABLE_PATH: process.execPath,
+      XHS_PROFILE_DIRECTORY: "Profile 7",
       XHS_BROWSER_FLAGS: "[\"--disable-blink-features=AutomationControlled\"]",
+      XHS_IGNORE_DEFAULT_ARGS:
+        "[\"--password-store=basic\",\"--use-mock-keychain\"]",
       XHS_START_URL: "https://www.xiaohongshu.com/explore",
       XHS_LOG_LEVEL: "debug",
       XHS_KEEP_BROWSER_ALIVE: "yes"
@@ -27,8 +31,14 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
     assert.equal(runtimeConfig.profile.profileName, "automation-profile");
     assert.equal(runtimeConfig.browser.headless, true);
     assert.equal(runtimeConfig.browser.channel, "bundled");
+    assert.equal(runtimeConfig.browser.executablePath, process.execPath);
+    assert.equal(runtimeConfig.browser.profileDirectory, "Profile 7");
     assert.deepEqual(runtimeConfig.browser.flags, [
       "--disable-blink-features=AutomationControlled"
+    ]);
+    assert.deepEqual(runtimeConfig.browser.ignoredDefaultArgs, [
+      "--password-store=basic",
+      "--use-mock-keychain"
     ]);
     assert.equal(
       runtimeConfig.navigation.startUrl,
@@ -52,7 +62,10 @@ test("loadRuntimeConfig applies safe defaults", () => {
 
     assert.equal(runtimeConfig.browser.headless, false);
     assert.equal(runtimeConfig.browser.channel, "chrome");
+    assert.equal(runtimeConfig.browser.executablePath, undefined);
+    assert.equal(runtimeConfig.browser.profileDirectory, undefined);
     assert.deepEqual(runtimeConfig.browser.flags, []);
+    assert.deepEqual(runtimeConfig.browser.ignoredDefaultArgs, []);
     assert.equal(
       runtimeConfig.navigation.startUrl,
       "https://www.xiaohongshu.com/"
@@ -129,6 +142,24 @@ test("loadRuntimeConfig rejects invalid start URLs", () => {
           XHS_USER_DATA_DIR: userDataDir,
           XHS_PROFILE_NAME: "automation-profile",
           XHS_START_URL: "not-a-url"
+        }),
+      ConfigurationError
+    );
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test("loadRuntimeConfig rejects relative executable paths", () => {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "xhs-profile-"));
+
+  try {
+    assert.throws(
+      () =>
+        loadRuntimeConfig({
+          XHS_USER_DATA_DIR: userDataDir,
+          XHS_PROFILE_NAME: "automation-profile",
+          XHS_EXECUTABLE_PATH: "relative/chrome"
         }),
       ConfigurationError
     );

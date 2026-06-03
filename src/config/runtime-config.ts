@@ -35,7 +35,10 @@ const runtimeEnvironmentSchema = z.object({
   XHS_PROFILE_NAME: z.string().trim().min(1),
   XHS_HEADLESS: z.string().optional(),
   XHS_BROWSER_CHANNEL: z.string().optional(),
+  XHS_EXECUTABLE_PATH: z.string().optional(),
+  XHS_PROFILE_DIRECTORY: z.string().optional(),
   XHS_BROWSER_FLAGS: z.string().optional(),
+  XHS_IGNORE_DEFAULT_ARGS: z.string().optional(),
   XHS_START_URL: z.string().optional(),
   XHS_LOG_LEVEL: z.string().optional(),
   XHS_KEEP_BROWSER_ALIVE: z.string().optional()
@@ -83,7 +86,16 @@ export function loadRuntimeConfig(
         "XHS_HEADLESS"
       ),
       channel: parseBrowserChannel(parsedEnvironment.data.XHS_BROWSER_CHANNEL),
-      flags: parseBrowserFlags(parsedEnvironment.data.XHS_BROWSER_FLAGS)
+      executablePath: parseExecutablePath(
+        parsedEnvironment.data.XHS_EXECUTABLE_PATH
+      ),
+      profileDirectory: parseOptionalNonEmptyString(
+        parsedEnvironment.data.XHS_PROFILE_DIRECTORY
+      ),
+      flags: parseBrowserFlags(parsedEnvironment.data.XHS_BROWSER_FLAGS),
+      ignoredDefaultArgs: parseBrowserFlags(
+        parsedEnvironment.data.XHS_IGNORE_DEFAULT_ARGS
+      )
     },
     navigation: {
       startUrl: parseStartUrl(parsedEnvironment.data.XHS_START_URL)
@@ -125,6 +137,46 @@ function validateUserDataDir(userDataDir: string): string {
   }
 
   return userDataDir;
+}
+
+function parseExecutablePath(value: string | undefined): string | undefined {
+  if (value === undefined || value.trim() === "") {
+    return undefined;
+  }
+
+  const executablePath = value.trim();
+
+  if (!path.isAbsolute(executablePath)) {
+    throw new ConfigurationError("XHS_EXECUTABLE_PATH must be an absolute path.", [
+      `Received: ${value}`
+    ]);
+  }
+
+  let fileStats;
+
+  try {
+    fileStats = statSync(executablePath);
+  } catch {
+    throw new ConfigurationError("XHS_EXECUTABLE_PATH does not exist.", [
+      `Received: ${value}`
+    ]);
+  }
+
+  if (!fileStats.isFile()) {
+    throw new ConfigurationError("XHS_EXECUTABLE_PATH must be a file.", [
+      `Received: ${value}`
+    ]);
+  }
+
+  return executablePath;
+}
+
+function parseOptionalNonEmptyString(value: string | undefined): string | undefined {
+  if (value === undefined || value.trim() === "") {
+    return undefined;
+  }
+
+  return value.trim();
 }
 
 function parseBoolean(

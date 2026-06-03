@@ -27,7 +27,10 @@ export interface ProfileConfig {
 export interface BrowserRuntimeConfig {
   readonly headless: boolean;
   readonly channel: BrowserChannel;
+  readonly executablePath: string | undefined;
+  readonly profileDirectory: string | undefined;
   readonly flags: readonly string[];
+  readonly ignoredDefaultArgs: readonly string[];
 }
 
 export interface RuntimeBehaviorConfig {

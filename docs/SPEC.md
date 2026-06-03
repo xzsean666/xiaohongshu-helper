@@ -89,7 +89,10 @@ Minimum configuration:
 | `XHS_PROFILE_NAME` | Yes | Human-readable profile name printed in logs |
 | `XHS_HEADLESS` | No | Browser headless mode, defaults to `false` |
 | `XHS_BROWSER_CHANNEL` | No | Browser channel, defaults to `chrome`; use `bundled` for Playwright Chromium |
+| `XHS_EXECUTABLE_PATH` | No | Explicit Chrome executable path |
+| `XHS_PROFILE_DIRECTORY` | No | Chrome profile directory name, passed as `--profile-directory` |
 | `XHS_BROWSER_FLAGS` | No | JSON string array or comma-separated browser launch flags |
+| `XHS_IGNORE_DEFAULT_ARGS` | No | Playwright default launch arguments to remove |
 | `XHS_START_URL` | No | Page opened after profile verification, defaults to `https://www.xiaohongshu.com/` |
 | `XHS_LOG_LEVEL` | No | Structured log level, defaults to `info` |
 | `XHS_KEEP_BROWSER_ALIVE` | No | Whether to keep browser open for manual inspection, defaults to `false` |
@@ -112,6 +115,11 @@ Configuration rules:
 - modules receive a validated configuration object instead of reading
   environment variables directly
 - `XHS_BROWSER_FLAGS` should use JSON when a flag value contains commas
+- `XHS_EXECUTABLE_PATH` must be an absolute file path when provided
+- `XHS_PROFILE_DIRECTORY` should be used instead of embedding
+  `--profile-directory` inside `XHS_BROWSER_FLAGS`
+- `XHS_IGNORE_DEFAULT_ARGS` should be used sparingly because removing required
+  Playwright defaults can break automation
 - `XHS_START_URL` must use `http` or `https`
 
 ## Module Contracts
@@ -152,7 +160,10 @@ Input:
 - profile path
 - headless setting
 - browser channel
+- executable path
+- profile directory
 - browser flags
+- ignored Playwright default args
 
 Output:
 
@@ -273,7 +284,10 @@ RuntimeConfig
   profile.profileName
   browser.headless
   browser.channel
+  browser.executablePath
+  browser.profileDirectory
   browser.flags
+  browser.ignoredDefaultArgs
   navigation.startUrl
   runtime.keepBrowserAlive
   logging.level

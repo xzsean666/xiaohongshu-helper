@@ -106,7 +106,10 @@ Input:
 - `profile_name`
 - `headless`
 - `browser_channel`
+- `executable_path`
+- `profile_directory`
 - `browser_flags`
+- `ignore_default_args`
 - `start_url`
 - `log_level`
 - optional future runtime flags
@@ -162,7 +165,8 @@ Purpose:
 
 - create and close Playwright persistent browser context
 - load the configured Chrome user data directory
-- apply browser channel, launch options, and flags
+- apply browser channel, executable path, profile directory, launch options, and
+  flags
 
 Input:
 

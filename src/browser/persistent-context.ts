@@ -15,19 +15,34 @@ export async function createPersistentBrowserContext(
       userDataDir: profileConfig.userDataDir,
       headless: browserConfig.headless,
       browserChannel: browserConfig.channel,
-      browserFlagCount: browserConfig.flags.length
+      executablePath: browserConfig.executablePath,
+      profileDirectory: browserConfig.profileDirectory,
+      browserFlagCount: browserConfig.flags.length,
+      ignoredDefaultArgCount: browserConfig.ignoredDefaultArgs.length
     },
     "Creating persistent browser context."
   );
+
+  const browserArgs = [...browserConfig.flags];
+
+  if (browserConfig.profileDirectory !== undefined) {
+    browserArgs.push(`--profile-directory=${browserConfig.profileDirectory}`);
+  }
 
   const launchOptions: Parameters<
     typeof chromium.launchPersistentContext
   >[1] = {
     headless: browserConfig.headless,
-    args: [...browserConfig.flags]
+    args: browserArgs
   };
 
-  if (browserConfig.channel !== "bundled") {
+  if (browserConfig.ignoredDefaultArgs.length > 0) {
+    launchOptions.ignoreDefaultArgs = [...browserConfig.ignoredDefaultArgs];
+  }
+
+  if (browserConfig.executablePath !== undefined) {
+    launchOptions.executablePath = browserConfig.executablePath;
+  } else if (browserConfig.channel !== "bundled") {
     launchOptions.channel = browserConfig.channel;
   }
 
@@ -70,4 +85,3 @@ export async function closePersistentBrowserContext(
     "Persistent browser context closed."
   );
 }
-

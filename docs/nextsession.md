@@ -127,10 +127,12 @@ Immediate validation still requiring a real local profile:
 3. Close all Chrome instances using that profile directory.
 4. Set `XHS_USER_DATA_DIR` to the profile user data directory parent.
 5. Set `XHS_PROFILE_NAME`.
-6. Optionally set `XHS_START_URL`; it defaults to
+6. Optionally set `XHS_EXECUTABLE_PATH` and `XHS_PROFILE_DIRECTORY` when using
+   a real Chrome profile.
+7. Optionally set `XHS_START_URL`; it defaults to
    `https://www.xiaohongshu.com/`.
-7. Run `pnpm run dev`.
-8. Confirm structured logs show context creation, profile verification, and
+8. Run `pnpm run dev`.
+9. Confirm structured logs show context creation, profile verification, and
    start page navigation.
 
 Next feature phase candidates:
@@ -176,7 +178,10 @@ Implementation choices made:
 - default browser channel is `chrome`
 - `XHS_BROWSER_CHANNEL=bundled` omits the Playwright channel option and uses
   bundled Chromium
+- `XHS_EXECUTABLE_PATH` takes precedence over `XHS_BROWSER_CHANNEL`
+- `XHS_PROFILE_DIRECTORY` is converted into `--profile-directory=...`
 - `XHS_BROWSER_FLAGS` accepts JSON string arrays or comma-separated lists
+- `XHS_IGNORE_DEFAULT_ARGS` accepts JSON string arrays or comma-separated lists
 - `XHS_START_URL` defaults to `https://www.xiaohongshu.com/`
 - keep-alive waits for Enter in an interactive terminal; `SIGINT` and `SIGTERM`
   are still handled as fallbacks

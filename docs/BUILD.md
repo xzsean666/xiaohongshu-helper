@@ -58,10 +58,13 @@ XHS_USER_DATA_DIR=/absolute/path/to/chrome/user-data-dir
 XHS_PROFILE_NAME=profile-name
 XHS_HEADLESS=false
 XHS_BROWSER_CHANNEL=chrome
+XHS_EXECUTABLE_PATH=/opt/google/chrome/google-chrome
+XHS_PROFILE_DIRECTORY="Profile 7"
 XHS_START_URL=https://www.xiaohongshu.com/
 XHS_LOG_LEVEL=info
 XHS_KEEP_BROWSER_ALIVE=true
-XHS_BROWSER_FLAGS='["--disable-blink-features=AutomationControlled"]'
+XHS_BROWSER_FLAGS='[]'
+XHS_IGNORE_DEFAULT_ARGS='["--password-store=basic","--use-mock-keychain","--disable-sync"]'
 ```
 
 Defaults:
@@ -70,8 +73,11 @@ Defaults:
 | --- | --- |
 | `XHS_HEADLESS` | `false` |
 | `XHS_BROWSER_CHANNEL` | `chrome` |
+| `XHS_EXECUTABLE_PATH` | unset |
+| `XHS_PROFILE_DIRECTORY` | unset |
 | `XHS_START_URL` | `https://www.xiaohongshu.com/` |
 | `XHS_BROWSER_FLAGS` | empty list |
+| `XHS_IGNORE_DEFAULT_ARGS` | empty list |
 | `XHS_LOG_LEVEL` | `info` |
 | `XHS_KEEP_BROWSER_ALIVE` | `false` |
 
@@ -87,6 +93,14 @@ Notes:
   variables unless a future security model explicitly supports them.
 - `XHS_BROWSER_FLAGS` accepts a JSON string array or a comma-separated list.
   Prefer JSON for flags whose values may contain commas.
+- `XHS_EXECUTABLE_PATH` can point to the Chrome executable shown by
+  `chrome://version`.
+- `XHS_PROFILE_DIRECTORY` is converted into a `--profile-directory=...` launch
+  argument by the browser module.
+- `XHS_IGNORE_DEFAULT_ARGS` removes selected Playwright default launch
+  arguments. For a real Chrome profile, removing `--password-store=basic`,
+  `--use-mock-keychain`, and `--disable-sync` is closer to normal Chrome
+  profile behavior.
 - `XHS_START_URL` must be an `http` or `https` URL. It is opened after Profile
   verification so the run can confirm the logged-in browser state reaches the
   target site.
@@ -128,6 +142,8 @@ Example using inline environment variables:
 ```text
 XHS_USER_DATA_DIR=/absolute/path/to/chrome/user-data-dir \
 XHS_PROFILE_NAME=automation-profile \
+XHS_EXECUTABLE_PATH=/opt/google/chrome/google-chrome \
+XHS_PROFILE_DIRECTORY="Profile 7" \
 XHS_START_URL=https://www.xiaohongshu.com/ \
 XHS_KEEP_BROWSER_ALIVE=true \
 pnpm run dev

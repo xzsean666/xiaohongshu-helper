@@ -55,6 +55,8 @@ export async function runMvpRuntime(
         userDataDir: runtimeConfig.profile.userDataDir,
         headless: runtimeConfig.browser.headless,
         browserChannel: runtimeConfig.browser.channel,
+        executablePath: runtimeConfig.browser.executablePath,
+        profileDirectory: runtimeConfig.browser.profileDirectory,
         startUrl: runtimeConfig.navigation.startUrl,
         keepBrowserAlive: runtimeConfig.runtime.keepBrowserAlive
       },
