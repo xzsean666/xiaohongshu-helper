@@ -5,13 +5,14 @@ import {
 } from "../browser/persistent-context.js";
 import { loadRuntimeConfig } from "../config/runtime-config.js";
 import { createPageSession } from "../context/page-session.js";
+import { openStartPageAction } from "../actions/open-start-page-action.js";
 import { verifyProfileAction } from "../actions/verify-profile-action.js";
 import { createLogger, serializeError } from "../monitoring/logger.js";
-import type { ProfileVerificationResult } from "../types/profile-verification.js";
+import type { RuntimeExecutionResult } from "../types/runtime-result.js";
 
 export async function runMvpRuntime(
   environmentVariables: NodeJS.ProcessEnv
-): Promise<ProfileVerificationResult> {
+): Promise<RuntimeExecutionResult> {
   const runtimeConfig = loadRuntimeConfig(environmentVariables);
   const logger = createLogger(runtimeConfig.logging);
   let browserContext: BrowserContext | undefined;
@@ -54,6 +55,7 @@ export async function runMvpRuntime(
         userDataDir: runtimeConfig.profile.userDataDir,
         headless: runtimeConfig.browser.headless,
         browserChannel: runtimeConfig.browser.channel,
+        startUrl: runtimeConfig.navigation.startUrl,
         keepBrowserAlive: runtimeConfig.runtime.keepBrowserAlive
       },
       "Runtime configuration loaded."
@@ -71,6 +73,11 @@ export async function runMvpRuntime(
       runtimeConfig.profile,
       logger
     );
+    const startPageNavigationResult = await openStartPageAction(
+      pageSession,
+      runtimeConfig.navigation,
+      logger
+    );
 
     if (runtimeConfig.runtime.keepBrowserAlive) {
       logger.info(
@@ -84,7 +91,10 @@ export async function runMvpRuntime(
       await waitForShutdownSignal(logger);
     }
 
-    return verificationResult;
+    return {
+      profileVerification: verificationResult,
+      startPageNavigation: startPageNavigationResult
+    };
   } catch (error) {
     logger.error(
       {

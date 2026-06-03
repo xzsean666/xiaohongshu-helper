@@ -55,6 +55,9 @@ Create persistent browser context
 Verify context availability
         |
         v
+Open configured start URL
+        |
+        v
 Print current profile information
         |
         v
@@ -104,6 +107,7 @@ Input:
 - `headless`
 - `browser_channel`
 - `browser_flags`
+- `start_url`
 - `log_level`
 - optional future runtime flags
 
@@ -219,6 +223,7 @@ Purpose:
 Current action:
 
 - verify profile context availability
+- open configured start URL
 - print current profile information
 
 Future actions:
@@ -382,6 +387,9 @@ Profile verification action
 Raw profile verification result
         |
         v
+Open start page result
+        |
+        v
 Structured log output
 ```
 
@@ -523,6 +531,7 @@ Strategy:
 - existing profile path can be loaded from configuration
 - persistent browser context can be created
 - context availability can be verified
+- configured start URL can be opened
 - current profile information can be printed
 - browser can remain open for manual inspection
 - failure modes are reported with structured logs
@@ -536,4 +545,5 @@ Strategy:
 - scheduler or queue
 - UI
 - scraping task implementations beyond profile verification
+- page collection beyond opening the configured start URL
 - plugin system

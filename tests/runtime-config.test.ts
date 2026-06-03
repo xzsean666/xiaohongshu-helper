@@ -18,6 +18,7 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
       XHS_HEADLESS: "true",
       XHS_BROWSER_CHANNEL: "bundled",
       XHS_BROWSER_FLAGS: "[\"--disable-blink-features=AutomationControlled\"]",
+      XHS_START_URL: "https://www.xiaohongshu.com/explore",
       XHS_LOG_LEVEL: "debug",
       XHS_KEEP_BROWSER_ALIVE: "yes"
     });
@@ -29,6 +30,10 @@ test("loadRuntimeConfig parses the complete MVP environment", () => {
     assert.deepEqual(runtimeConfig.browser.flags, [
       "--disable-blink-features=AutomationControlled"
     ]);
+    assert.equal(
+      runtimeConfig.navigation.startUrl,
+      "https://www.xiaohongshu.com/explore"
+    );
     assert.equal(runtimeConfig.logging.level, "debug");
     assert.equal(runtimeConfig.runtime.keepBrowserAlive, true);
   } finally {
@@ -48,6 +53,10 @@ test("loadRuntimeConfig applies safe defaults", () => {
     assert.equal(runtimeConfig.browser.headless, false);
     assert.equal(runtimeConfig.browser.channel, "chrome");
     assert.deepEqual(runtimeConfig.browser.flags, []);
+    assert.equal(
+      runtimeConfig.navigation.startUrl,
+      "https://www.xiaohongshu.com/"
+    );
     assert.equal(runtimeConfig.logging.level, "info");
     assert.equal(runtimeConfig.runtime.keepBrowserAlive, false);
   } finally {
@@ -102,6 +111,24 @@ test("loadRuntimeConfig rejects invalid boolean values", () => {
           XHS_USER_DATA_DIR: userDataDir,
           XHS_PROFILE_NAME: "automation-profile",
           XHS_HEADLESS: "sometimes"
+        }),
+      ConfigurationError
+    );
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test("loadRuntimeConfig rejects invalid start URLs", () => {
+  const userDataDir = mkdtempSync(path.join(tmpdir(), "xhs-profile-"));
+
+  try {
+    assert.throws(
+      () =>
+        loadRuntimeConfig({
+          XHS_USER_DATA_DIR: userDataDir,
+          XHS_PROFILE_NAME: "automation-profile",
+          XHS_START_URL: "not-a-url"
         }),
       ConfigurationError
     );

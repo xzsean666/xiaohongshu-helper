@@ -14,6 +14,7 @@ Completed:
 - Step 2 documentation
 - Step 3 handoff documentation
 - Step 4 MVP implementation
+- Phase 2 start page navigation extension
 
 Not implemented by design:
 
@@ -28,10 +29,10 @@ Not implemented by design:
 ## Architecture Summary
 
 The system is a Node.js and Playwright browser automation framework for
-Xiaohongshu data collection tasks. The current MVP is limited to loading a
-user-provided Chrome profile, creating a persistent browser context, verifying
-that the context is usable, printing profile information, and optionally keeping
-the browser alive for manual inspection.
+Xiaohongshu data collection tasks. The current MVP loads a user-provided Chrome
+profile, creates a persistent browser context, verifies that the context is
+usable, opens the configured start URL, prints profile/navigation information,
+and optionally keeps the browser alive for manual inspection.
 
 Primary layers:
 
@@ -61,6 +62,9 @@ Page session
         |
         v
 Profile verification action
+        |
+        v
+Open start page action
         |
         v
 Structured logs
@@ -99,8 +103,11 @@ Implementation:
 - `src/browser/persistent-context.ts`: Playwright persistent context lifecycle
 - `src/context/page-session.ts`: page session creation
 - `src/actions/verify-profile-action.ts`: profile availability verification
+- `src/actions/open-start-page-action.ts`: open the configured start URL
 - `src/runtime/runtime.ts`: boot, run, keep-alive, shutdown lifecycle
 - `src/main.ts`: process entry point
+- `src/types/start-page-navigation.ts`: start page navigation result contract
+- `src/types/runtime-result.ts`: runtime result contract
 - `tests/runtime-config.test.ts`: configuration validation tests
 
 Git commits completed:
@@ -108,6 +115,8 @@ Git commits completed:
 - `feat: add architecture design documentation`
 - `feat: add project specification and usage docs`
 - `feat: add next session handoff`
+- `feat: implement mvp profile verification runtime`
+- `feat: add start page navigation action`
 
 ## Pending Tasks
 
@@ -118,8 +127,11 @@ Immediate validation still requiring a real local profile:
 3. Close all Chrome instances using that profile directory.
 4. Set `XHS_USER_DATA_DIR` to the profile user data directory parent.
 5. Set `XHS_PROFILE_NAME`.
-6. Run `pnpm run dev`.
-7. Confirm structured logs show context creation and profile verification.
+6. Optionally set `XHS_START_URL`; it defaults to
+   `https://www.xiaohongshu.com/`.
+7. Run `pnpm run dev`.
+8. Confirm structured logs show context creation, profile verification, and
+   start page navigation.
 
 Next feature phase candidates:
 
@@ -165,6 +177,7 @@ Implementation choices made:
 - `XHS_BROWSER_CHANNEL=bundled` omits the Playwright channel option and uses
   bundled Chromium
 - `XHS_BROWSER_FLAGS` accepts JSON string arrays or comma-separated lists
+- `XHS_START_URL` defaults to `https://www.xiaohongshu.com/`
 - keep-alive waits for `SIGINT` or `SIGTERM`
 - tests use Node built-in test runner after TypeScript compilation
 
@@ -174,4 +187,3 @@ Implementation choices made:
 - do not implement storage without a concrete output target
 - do not add proxy, queue, scheduler, or plugin infrastructure yet
 - do not push commits
-

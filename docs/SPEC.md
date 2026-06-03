@@ -26,6 +26,7 @@ The current phase must support:
 - loading a user-provided Chrome user data directory
 - launching a Playwright persistent browser context
 - verifying that the context and page are usable
+- opening the configured start URL after profile verification
 - printing the configured profile information
 - keeping the browser alive for manual inspection when requested
 - shutting down cleanly when the process exits
@@ -89,6 +90,7 @@ Minimum configuration:
 | `XHS_HEADLESS` | No | Browser headless mode, defaults to `false` |
 | `XHS_BROWSER_CHANNEL` | No | Browser channel, defaults to `chrome`; use `bundled` for Playwright Chromium |
 | `XHS_BROWSER_FLAGS` | No | JSON string array or comma-separated browser launch flags |
+| `XHS_START_URL` | No | Page opened after profile verification, defaults to `https://www.xiaohongshu.com/` |
 | `XHS_LOG_LEVEL` | No | Structured log level, defaults to `info` |
 | `XHS_KEEP_BROWSER_ALIVE` | No | Whether to keep browser open for manual inspection, defaults to `false` |
 
@@ -110,6 +112,7 @@ Configuration rules:
 - modules receive a validated configuration object instead of reading
   environment variables directly
 - `XHS_BROWSER_FLAGS` should use JSON when a flag value contains commas
+- `XHS_START_URL` must use `http` or `https`
 
 ## Module Contracts
 
@@ -190,6 +193,24 @@ Expected behavior:
 - optionally navigates to a known page only if configured
 - prints profile name and user data directory through structured logs
 
+### Open Start Page Action
+
+Input:
+
+- page session
+- start URL
+
+Output:
+
+- raw navigation result
+
+Expected behavior:
+
+- navigates to the configured start URL
+- waits for `domcontentloaded`
+- logs start URL, final URL, page title, and page ready state
+- does not inspect cookies, tokens, local storage, or account secrets
+
 ### Transform
 
 Input:
@@ -237,6 +258,8 @@ Required current log events:
 - browser context creation completed
 - profile verification started
 - profile verification completed
+- start page navigation started
+- start page navigation completed
 - shutdown started
 - shutdown completed
 
@@ -251,6 +274,7 @@ RuntimeConfig
   browser.headless
   browser.channel
   browser.flags
+  navigation.startUrl
   runtime.keepBrowserAlive
   logging.level
 ```
@@ -288,6 +312,9 @@ Create or reuse page session
         |
         v
 Run profile verification action
+        |
+        v
+Open configured start URL
         |
         v
 Print profile information
@@ -336,6 +363,7 @@ Step 4 implementation will be accepted when:
 - a valid Chrome user data directory launches through Playwright
 - profile name and user data directory are printed through structured logs
 - a browser page is available after context creation
+- configured start URL can be opened
 - browser can remain open when keep-alive mode is enabled
 - resources close cleanly when keep-alive mode is disabled or interrupted
 

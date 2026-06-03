@@ -34,6 +34,10 @@ export interface RuntimeBehaviorConfig {
   readonly keepBrowserAlive: boolean;
 }
 
+export interface NavigationConfig {
+  readonly startUrl: string;
+}
+
 export interface LoggingConfig {
   readonly level: LogLevel;
 }
@@ -41,7 +45,7 @@ export interface LoggingConfig {
 export interface RuntimeConfig {
   readonly profile: ProfileConfig;
   readonly browser: BrowserRuntimeConfig;
+  readonly navigation: NavigationConfig;
   readonly runtime: RuntimeBehaviorConfig;
   readonly logging: LoggingConfig;
 }
-

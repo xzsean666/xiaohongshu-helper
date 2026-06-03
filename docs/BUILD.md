@@ -58,6 +58,7 @@ XHS_USER_DATA_DIR=/absolute/path/to/chrome/user-data-dir
 XHS_PROFILE_NAME=profile-name
 XHS_HEADLESS=false
 XHS_BROWSER_CHANNEL=chrome
+XHS_START_URL=https://www.xiaohongshu.com/
 XHS_LOG_LEVEL=info
 XHS_KEEP_BROWSER_ALIVE=true
 XHS_BROWSER_FLAGS='["--disable-blink-features=AutomationControlled"]'
@@ -69,6 +70,7 @@ Defaults:
 | --- | --- |
 | `XHS_HEADLESS` | `false` |
 | `XHS_BROWSER_CHANNEL` | `chrome` |
+| `XHS_START_URL` | `https://www.xiaohongshu.com/` |
 | `XHS_BROWSER_FLAGS` | empty list |
 | `XHS_LOG_LEVEL` | `info` |
 | `XHS_KEEP_BROWSER_ALIVE` | `false` |
@@ -85,6 +87,9 @@ Notes:
   variables unless a future security model explicitly supports them.
 - `XHS_BROWSER_FLAGS` accepts a JSON string array or a comma-separated list.
   Prefer JSON for flags whose values may contain commas.
+- `XHS_START_URL` must be an `http` or `https` URL. It is opened after Profile
+  verification so the run can confirm the logged-in browser state reaches the
+  target site.
 
 ## Run Commands
 
@@ -121,6 +126,7 @@ Example using inline environment variables:
 ```text
 XHS_USER_DATA_DIR=/absolute/path/to/chrome/user-data-dir \
 XHS_PROFILE_NAME=automation-profile \
+XHS_START_URL=https://www.xiaohongshu.com/ \
 XHS_KEEP_BROWSER_ALIVE=true \
 pnpm run dev
 ```
@@ -151,6 +157,8 @@ A successful run should show structured logs for:
 - browser context creation started
 - browser context creation completed
 - profile verification started
+- start page navigation started
+- final URL and page title after navigation
 - active profile name
 - active user data directory
 - page availability
@@ -194,4 +202,3 @@ When implementation changes architecture:
 - update `docs/ARCHITECTURE.md`
 - update `docs/SPEC.md`
 - update `docs/nextsession.md`
-

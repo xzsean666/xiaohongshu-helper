@@ -36,6 +36,7 @@ const runtimeEnvironmentSchema = z.object({
   XHS_HEADLESS: z.string().optional(),
   XHS_BROWSER_CHANNEL: z.string().optional(),
   XHS_BROWSER_FLAGS: z.string().optional(),
+  XHS_START_URL: z.string().optional(),
   XHS_LOG_LEVEL: z.string().optional(),
   XHS_KEEP_BROWSER_ALIVE: z.string().optional()
 });
@@ -83,6 +84,9 @@ export function loadRuntimeConfig(
       ),
       channel: parseBrowserChannel(parsedEnvironment.data.XHS_BROWSER_CHANNEL),
       flags: parseBrowserFlags(parsedEnvironment.data.XHS_BROWSER_FLAGS)
+    },
+    navigation: {
+      startUrl: parseStartUrl(parsedEnvironment.data.XHS_START_URL)
     },
     runtime: {
       keepBrowserAlive: parseBoolean(
@@ -196,6 +200,32 @@ function parseBrowserFlags(value: string | undefined): readonly string[] {
     .split(",")
     .map((flag) => flag.trim())
     .filter((flag) => flag.length > 0);
+}
+
+function parseStartUrl(value: string | undefined): string {
+  if (value === undefined || value.trim() === "") {
+    return "https://www.xiaohongshu.com/";
+  }
+
+  const trimmedValue = value.trim();
+
+  let parsedUrl: URL;
+
+  try {
+    parsedUrl = new URL(trimmedValue);
+  } catch {
+    throw new ConfigurationError("XHS_START_URL must be a valid URL.", [
+      `Received: ${value}`
+    ]);
+  }
+
+  if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+    throw new ConfigurationError("XHS_START_URL must use http or https.", [
+      `Received: ${value}`
+    ]);
+  }
+
+  return parsedUrl.toString();
 }
 
 function parseJsonBrowserFlags(value: string): readonly string[] {
