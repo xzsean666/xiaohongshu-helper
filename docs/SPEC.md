@@ -1,0 +1,370 @@
+# Xiaohongshu Helper System Specification
+
+## Current Step
+
+Step 2: Documentation.
+
+This document defines the system specification for the current project phase. It
+contains no implementation code.
+
+## Purpose
+
+Xiaohongshu Helper is a Node.js and Playwright framework for browser-based data
+collection tasks. The framework is designed to reuse a real Chrome profile,
+execute browser automation tasks through a unified lifecycle, and remain easy
+for AI agents to understand and extend across sessions.
+
+The current phase focuses only on framework initialization and profile
+verification.
+
+## Current Phase Scope
+
+The current phase must support:
+
+- reading runtime configuration from environment variables
+- validating required configuration before browser startup
+- loading a user-provided Chrome user data directory
+- launching a Playwright persistent browser context
+- verifying that the context and page are usable
+- printing the configured profile information
+- keeping the browser alive for manual inspection when requested
+- shutting down cleanly when the process exits
+
+The current phase must not include:
+
+- account login
+- data scraping actions beyond profile verification
+- storage adapters
+- proxy support
+- queue or scheduler
+- distributed execution
+- UI
+- plugin system
+
+## Technology Choices
+
+| Area | Choice | Current Status |
+| --- | --- | --- |
+| Runtime | Node.js | Required |
+| Language | TypeScript | Planned for explicit contracts |
+| Browser automation | Playwright | Required |
+| Package manager | pnpm | Required |
+| Configuration | Environment variables | Required |
+| Schema validation | Zod | Planned |
+| Structured logging | Pino | Planned |
+| Queue layer | TBD | Future phase |
+| Storage layer | TBD | Future phase |
+| Monitoring | TBD beyond logs | Future phase |
+
+## Non-Functional Requirements
+
+Priority order:
+
+```text
+Maintainability
+>
+Extensibility
+>
+Performance
+```
+
+Requirements:
+
+- modules must be understandable in isolation
+- configuration must be explicit and centralized
+- runtime lifecycle must be consistent
+- browser profile handling must fail fast on invalid input
+- logs must be structured
+- sensitive browser state must not be logged
+- future modules must be added without rewriting core lifecycle code
+
+## Configuration Specification
+
+Minimum configuration:
+
+| Name | Required | Description |
+| --- | --- | --- |
+| `XHS_USER_DATA_DIR` | Yes | Chrome user data directory used by Playwright persistent context |
+| `XHS_PROFILE_NAME` | Yes | Human-readable profile name printed in logs |
+| `XHS_HEADLESS` | No | Browser headless mode, default planned as `false` for profile verification |
+| `XHS_BROWSER_FLAGS` | No | JSON or delimited list of browser launch flags |
+| `XHS_LOG_LEVEL` | No | Structured log level |
+| `XHS_KEEP_BROWSER_ALIVE` | No | Whether to keep browser open for manual inspection |
+
+Future configuration:
+
+| Name | Phase | Description |
+| --- | --- | --- |
+| `XHS_TIMEOUT_MS` | Phase 2 | Default action timeout |
+| `XHS_RETRY_COUNT` | Phase 2 | Retry count for recoverable failures |
+| `XHS_PROXY_SERVER` | Future | Proxy server |
+| `XHS_CONCURRENCY` | Future | Parallel task limit |
+| `XHS_STORAGE_TARGET` | Future | Storage adapter target |
+
+Configuration rules:
+
+- all environment values are strings before validation
+- parsing and defaulting happen only in the configuration module
+- invalid required configuration is non-recoverable
+- modules receive a validated configuration object instead of reading
+  environment variables directly
+
+## Module Contracts
+
+### Configuration
+
+Input:
+
+- process environment
+
+Output:
+
+- validated runtime configuration object
+
+Failure mode:
+
+- invalid or missing required configuration fails before browser startup
+
+### Runtime
+
+Input:
+
+- validated runtime configuration
+- selected action
+
+Output:
+
+- lifecycle result and structured logs
+
+Failure mode:
+
+- logs top-level failure, closes resources, exits with non-zero status
+
+### Browser
+
+Input:
+
+- profile path
+- headless setting
+- browser flags
+
+Output:
+
+- Playwright persistent browser context
+
+Failure mode:
+
+- profile load or browser startup failure is non-recoverable
+
+### Context
+
+Input:
+
+- persistent browser context
+
+Output:
+
+- page session and context metadata
+
+Failure mode:
+
+- page creation failure is non-recoverable for the current phase
+
+### Profile Verification Action
+
+Input:
+
+- page session
+- profile metadata
+
+Output:
+
+- raw verification result
+
+Expected behavior:
+
+- confirms a page can be created or reused
+- optionally navigates to a known page only if configured
+- prints profile name and user data directory through structured logs
+
+### Transform
+
+Input:
+
+- raw action result
+
+Output:
+
+- structured data object
+
+Current phase:
+
+- no dedicated transform required unless action output becomes structured
+
+### Storage
+
+Input:
+
+- structured data
+
+Output:
+
+- persisted result
+
+Current phase:
+
+- not implemented
+
+### Monitoring
+
+Input:
+
+- lifecycle events
+- action events
+- errors
+
+Output:
+
+- structured log records
+
+Required current log events:
+
+- configuration loaded
+- browser context creation started
+- browser context creation completed
+- profile verification started
+- profile verification completed
+- shutdown started
+- shutdown completed
+
+## Data Models
+
+Runtime configuration:
+
+```text
+RuntimeConfig
+  profile.userDataDir
+  profile.profileName
+  browser.headless
+  browser.flags
+  runtime.keepBrowserAlive
+  logging.level
+```
+
+Profile verification result:
+
+```text
+ProfileVerificationResult
+  profileName
+  userDataDir
+  contextAvailable
+  pageAvailable
+  startedAt
+  completedAt
+```
+
+These are conceptual contracts for implementation planning, not code.
+
+## Runtime Lifecycle
+
+```text
+Start process
+        |
+        v
+Load and validate configuration
+        |
+        v
+Create logger
+        |
+        v
+Launch persistent browser context
+        |
+        v
+Create or reuse page session
+        |
+        v
+Run profile verification action
+        |
+        v
+Print profile information
+        |
+        v
+Keep browser alive or shutdown
+        |
+        v
+Close browser context
+```
+
+## Error Handling Specification
+
+Recoverable errors:
+
+- navigation timeout
+- temporary page readiness failure
+
+Current phase behavior:
+
+- log clearly
+- no retry unless retry policy is implemented
+
+Non-recoverable errors:
+
+- missing `XHS_USER_DATA_DIR`
+- missing `XHS_PROFILE_NAME`
+- profile path does not exist
+- profile is already locked by another browser instance
+- Playwright cannot launch the persistent context
+
+Current phase behavior:
+
+- fail fast
+- log error with module and lifecycle stage
+- never log cookies, tokens, or session data
+- close any opened resources
+
+## Acceptance Criteria
+
+Step 4 implementation will be accepted when:
+
+- `pnpm install` succeeds
+- runtime configuration can be loaded from environment variables
+- invalid configuration fails before browser startup
+- a valid Chrome user data directory launches through Playwright
+- profile name and user data directory are printed through structured logs
+- a browser page is available after context creation
+- browser can remain open when keep-alive mode is enabled
+- resources close cleanly when keep-alive mode is disabled or interrupted
+
+## Phase Roadmap
+
+Phase 1:
+
+- profile load
+- browser initialization
+- bootstrap runtime
+- profile verification
+
+Phase 2:
+
+- search action
+- user action
+- note action
+- action-level schemas
+
+Phase 3:
+
+- batch task input
+- queue
+- scheduler
+
+Phase 4:
+
+- storage adapters
+- monitoring
+- metrics
+
+Phase 5:
+
+- plugin system
+- distributed runtime
+
