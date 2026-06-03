@@ -156,7 +156,7 @@ XHS_CDP_URL=http://127.0.0.1:9222 \
 XHS_EXECUTABLE_PATH=/opt/google/chrome/google-chrome \
 XHS_PROFILE_DIRECTORY="Profile 7" \
 XHS_START_URL=https://www.xiaohongshu.com/ \
-XHS_KEEP_BROWSER_ALIVE=true \
+XHS_KEEP_BROWSER_ALIVE=false \
 pnpm run dev
 ```
 
@@ -171,8 +171,13 @@ Start Chrome for `connect` mode:
 ```
 
 Chrome must not already be running with the same user data directory when this
-command starts. After it starts this way, the framework connects to it and does
-not launch another Chrome.
+command starts. After it starts this way, use that Chrome normally and open a
+dedicated Xiaohongshu tab in `Profile 7`.
+
+In `connect` mode the framework connects to the existing Chrome process and
+does not launch another Chrome. To avoid accidentally opening a page in another
+profile inside the same Chrome process, the framework only reuses an already
+open `xiaohongshu.com` page. If no such page exists, the run fails fast.
 
 ## Profile Preparation
 
@@ -182,6 +187,8 @@ User responsibilities:
 
 - start Chrome with the intended profile and remote debugging port when using
   `connect` mode
+- open a dedicated Xiaohongshu tab in the intended profile before running the
+  framework in `connect` mode
 - log in manually outside the framework
 - keep that Chrome open while the framework runs
 - maintain account and session lifecycle
@@ -191,6 +198,8 @@ Framework responsibilities:
 - load the provided profile directory
 - create a persistent context in `launch` mode or connect to the existing
   default context in `connect` mode
+- reuse an existing Xiaohongshu page in `connect` mode instead of creating a
+  new page
 - verify that a page can be used
 - print profile metadata without exposing sensitive session data
 

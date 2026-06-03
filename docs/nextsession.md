@@ -32,7 +32,9 @@ The system is a Node.js and Playwright browser automation framework for
 Xiaohongshu data collection tasks. The current MVP loads a user-provided Chrome
 profile, creates a persistent browser context, verifies that the context is
 usable, opens the configured start URL, prints profile/navigation information,
-and optionally keeps the browser alive for manual inspection.
+and optionally keeps the browser alive for manual inspection. When using
+`connect` mode with the user's daily Chrome profile, the framework must attach
+to an already-open Chrome instance and reuse an already-open Xiaohongshu tab.
 
 Primary layers:
 
@@ -125,9 +127,11 @@ Git commits completed:
 
 Immediate validation still requiring a real local profile:
 
-1. Create or choose an automation-specific Chrome profile.
-2. Log in manually if needed.
-3. Close all Chrome instances using that profile directory.
+1. For `connect` mode, start Chrome manually with the intended profile and CDP
+   port, then use that Chrome normally.
+2. Open a dedicated Xiaohongshu tab in the intended profile before running the
+   framework.
+3. Log in manually if needed.
 4. Set `XHS_USER_DATA_DIR` to the profile user data directory parent.
 5. Set `XHS_PROFILE_NAME`.
 6. Optionally set `XHS_EXECUTABLE_PATH` and `XHS_PROFILE_DIRECTORY` when using
@@ -167,6 +171,11 @@ Chrome profile handling:
 - use `XHS_BROWSER_MODE=connect` with a Chrome instance started on
   `http://127.0.0.1:9222` to reuse the original `Profile 7` session without
   launching a second Chrome
+- CDP attaches to the whole Chrome process, not to one isolated Chrome profile;
+  if multiple profiles are open in that process, the framework cannot reliably
+  ask Chrome which profile owns a new page
+- in `connect` mode, only reuse an existing `xiaohongshu.com` page; do not
+  automatically create a new page because it may land in an unintended profile
 - launch mode still requires exclusive access to `XHS_USER_DATA_DIR`
 - Chrome remote debugging behavior changed in Chrome 136, so automation should
   use a separate non-standard user data directory
@@ -187,6 +196,8 @@ Implementation choices made:
 - `XHS_BROWSER_MODE=connect` attaches to an already-open Chrome over CDP
 - `XHS_CDP_URL` defaults operationally to `http://127.0.0.1:9222` in connect
   mode when omitted
+- connect mode requires an already-open `xiaohongshu.com` page and fails fast
+  if one is not found
 - `XHS_BROWSER_CHANNEL=bundled` omits the Playwright channel option and uses
   bundled Chromium
 - `XHS_EXECUTABLE_PATH` takes precedence over `XHS_BROWSER_CHANNEL`

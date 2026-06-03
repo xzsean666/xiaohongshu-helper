@@ -85,7 +85,12 @@ export async function runMvpRuntime(
       browserSession.browserContext,
       logger,
       {
-        preferNewPage: runtimeConfig.browser.connectionMode === "connect"
+        allowNewPage: runtimeConfig.browser.connectionMode !== "connect",
+        preferNewPage: false,
+        requiredExistingPageHostSuffix:
+          runtimeConfig.browser.connectionMode === "connect"
+            ? "xiaohongshu.com"
+            : undefined
       }
     );
     const verificationResult = await verifyProfileAction(
